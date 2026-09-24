@@ -1,62 +1,106 @@
+<div align="center">
+
+<img src="build/icon.png" width="112" height="112" alt="OmniDev Studio Icon" />
+
 # OmniDev Studio
 
-All-in-One Desktop AI Coding, Terminal, Git Graph & Live Preview Workspace built with Electron, React, TypeScript, Monaco Editor, and `xterm.js`.
+**All-in-One Desktop AI Coding, Terminal, Git Graph & Live Preview Workspace.**  
+*Built with Electron, React, TypeScript, Monaco Editor, and `xterm.js`.*
 
-## Key Features
+[![Electron](https://img.shields.io/badge/Electron-Vite-47848F?style=flat&logo=electron&logoColor=white)](https://electron-vite.org/)
+[![React](https://img.shields.io/badge/React-TypeScript-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev/)
+[![Monaco](https://img.shields.io/badge/Editor-Monaco%200.52-007ACC?style=flat&logo=visualstudiocode&logoColor=white)](#tech-stack--architecture)
+[![Version](https://img.shields.io/badge/Version-1.1.0-8B5CF6?style=flat)](package.json)
+[![License](https://img.shields.io/badge/License-MIT-blue?style=flat)](package.json)
 
-- **Retro CRT Identity & Obsidian Zinc UI**: Custom retro CRT terminal macOS app icon (`build/icon.png`, `build/icon.icns`) paired with an Obsidian Zinc surface palette (`#111317` / `#14171d` / `#181b21`) and full VS Code community theme support (Obsidian Zinc, JellyFish, Tokyo Night, Dracula, One Dark, Monokai, Night Owl, Nord, Cobalt2, GitHub Dark).
-- **Monaco Code Editor & Command Palette**: Syntax highlighting, multi-tab editing, quick file finder & command palette (`Cmd+K` / `Cmd+Shift+P`), and dedicated `NewItemModal` creation workflow.
-- **GitLens-Style Commit Graph & Diff Review**: Live commit graph visualization, branch status tracking, staged/unstaged changes, and side-by-side diff inspection.
-- **Integrated PTY Terminal**: Multi-tab native `zsh` shells powered by `node-pty` and `@xterm/xterm` with responsive fit sizing and clickable links.
-- **Free Web AI & Multi-Provider API Chat**: Embedded Web AI pane (Gemini, ChatGPT, Claude, DeepSeek, v0) alongside configurable API Chat using OS Keychain (`safeStorage`) encrypted key storage.
-- **VS Code Extensions & VSIX Support**: Sync local `~/.vscode/extensions`, search the Open-VSX Marketplace live, inspect walkthroughs/READMEs, or install `.vsix` packages directly.
-- **Live Browser Preview & Docker Panel**: Built-in localhost dev server detection with Desktop (`100%`), Tablet (`768px`), and Mobile (`390px`) viewport toggles plus Docker container lifecycle controls.
-- **In-App OTA Auto-Updater**: Built-in Check for Updates menu/command bar with download progress, Zip Slip archive verification, and seamless macOS restart-to-update.
-- **Native macOS Application Menu**: Full macOS `OmniDev Studio`, `File`, `Edit`, `View`, `Terminal`, `Window`, and `Help` menu bar plus Dock menu quick actions.
+</div>
 
-## Native Menu & Keyboard Shortcuts
+---
 
-| Action | Shortcut |
-| --- | --- |
-| New File... | `Cmd+N` |
-| New Folder... | `Cmd+Shift+N` |
-| New Window | `Cmd+Option+N` |
-| Open File... | `Cmd+O` |
-| Open Folder... | `Cmd+Shift+O` |
-| Save Active File | `Cmd+S` |
-| Quick Open | `Cmd+P` |
-| Command Palette | `Cmd+Shift+P` |
-| Toggle Sidebar / Terminal | `Cmd+B` / `Cmd+J` |
-| Settings... | `Cmd+,` |
+## Overview & Key Features
 
-## Tech Stack
+**OmniDev Studio** is a desktop developer workspace that unifies a Monaco code editor, integrated PTY terminals, a GitLens-style commit graph, live localhost preview, Docker controls, VS Code extension browsing, and embedded Web/API AI assistants inside a custom Obsidian Zinc interface.
 
-- **Shell**: Electron 39 + `electron-vite` + `electron-builder`
-- **Frontend**: React 19, TypeScript 5.9, Tailwind CSS v4, Lucide Icons, `react-resizable-panels`
-- **Editor & Terminal**: `@monaco-editor/react`, `monaco-editor`, `@xterm/xterm`, `node-pty`
+- **Obsidian Zinc UI & VS Code Themes:** Custom retro CRT macOS app icon paired with 15+ bundled themes (`Dracula`, `Tokyo Night`, `One Dark Pro`, `Monokai`, `Night Owl`, `Nord`, `Cobalt2`, `GitHub Dark/Light`, `Solarized`, `JellyFish`).
+- **Monaco Editor & Command Palette:** Multi-tab syntax-highlighted editing, quick file finder & command palette (`Cmd+K` / `Cmd+Shift+P`), and native macOS File/View/Terminal menu integration (`Cmd+N`, `Cmd+O`, `Cmd+,`).
+- **GitLens-Style Commit Graph & Diff Review:** Interactive commit graph (`GitLensPanel`), branch status tracking, staged/unstaged changes, and side-by-side `DiffReviewModal`.
+- **Integrated PTY Terminal:** Multi-tab native `zsh` shells powered by `node-pty` and `@xterm/xterm` with responsive fit and clickable web links.
+- **Web AI & Multi-Provider API Chat:** Embedded Web AI pane alongside configurable API chat backed by OS Keychain (`safeStorage`) encrypted key storage.
+- **Extensions, Live Preview & Docker Panel:** Browse/install `.vsix` extensions via Open-VSX, preview local dev servers in-app, and inspect Docker containers.
 
-## Quick Start
+---
+
+## Tech Stack & Architecture
+
+OmniDev Studio follows Electron's three-process security model built with **`electron-vite`**:
+
+| Process / Layer | Technologies |
+| :--- | :--- |
+| **Main Process** (`src/main/`) | Electron, TypeScript, `node-pty`, native macOS App/Dock menus & IPC handlers |
+| **Preload Bridge** (`src/preload/`) | `@electron-toolkit/preload` secure `contextBridge` APIs |
+| **Renderer UI** (`src/renderer/`) | React, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), `@monaco-editor/react`, `@xterm/xterm`, `react-resizable-panels`, `lucide-react` |
+| **Packaging** | `electron-builder` (macOS `arm64` `.dmg` / `.zip` / `.app`) |
+
+---
+
+## Project Structure
+
+```text
+OmniDev-Studio/
+├── build/                          # macOS icon assets (icon.icns, icon.png)
+├── src/
+│   ├── main/
+│   │   ├── index.ts                # Electron main process, IPC, PTY & file dialogs
+│   │   └── menu.ts                 # Native macOS App, File, View, and Terminal menus
+│   ├── preload/
+│   │   └── index.ts                # Secure preload bridge
+│   └── renderer/
+│       ├── index.html
+│       └── src/
+│           ├── App.tsx             # Main workspace layout
+│           ├── components/         # ChatSidebar, CommandPalette, DiffReviewModal,
+│           │                       # DockerPanel, ExtensionsPanel, FileTree,
+│           │                       # GitLensPanel, LivePreview, TerminalPane, WebAIPane
+│           ├── services/themes.ts  # Theme registry and loader
+│           └── themes/             # 15 bundled JSON color themes
+├── electron.vite.config.ts         # Main, preload, and renderer build config
+├── electron-builder.yml            # macOS arm64 distribution config
+└── package.json                    # Scripts and dependencies (v1.1.0)
+```
+
+---
+
+## Getting Started / Local Setup
+
+### Prerequisites
+- **Node.js 20+** and **npm**
+- **macOS** (Apple Silicon `arm64` for native `.dmg` builds) with Xcode Command Line Tools for `node-pty` native rebuilds
+
+### Install & Run in Development
 
 ```bash
+git clone https://github.com/bishalsarkar246800-spec/OmniDev-Studio.git
+cd OmniDev-Studio
 npm install
 npm run dev
 ```
 
-## Build & Package
+### Typecheck, Lint & Build macOS Installer
 
 ```bash
-# Typecheck main, preload, and renderer targets
+# Run TypeScript checks (Node + Web)
 npm run typecheck
 
 # Build production bundle
 npm run build
 
-# Build unpacked macOS .app bundle into dist/mac-arm64/
-npm run build:unpack
+# Package macOS .app / .dmg (arm64)
+npm run build:mac
 ```
 
-## Documentation
+---
 
-- [CONTRIBUTING.md](./CONTRIBUTING.md)
-- [SECURITY.md](./SECURITY.md)
-- [CHANGELOG.md](./CHANGELOG.md)
+## Author
+
+**Bishal Sarkar**  
+GitHub: [@bishalsarkar246800-spec](https://github.com/bishalsarkar246800-spec)
