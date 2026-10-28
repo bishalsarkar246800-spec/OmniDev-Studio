@@ -1,4 +1,5 @@
 import { app, shell, BrowserWindow, ipcMain, dialog, safeStorage } from 'electron'
+import { setupApplicationMenu, type MenuAction } from './menu'
 import { join } from 'path'
 import * as fs from 'fs'
 import * as path from 'path'
@@ -9,8 +10,20 @@ import * as os from 'os'
 import * as pty from 'node-pty'
 
 let mainWindow: BrowserWindow | null = null
+const appWindows = new Set<BrowserWindow>()
 const terminals = new Map<string, pty.IPty>()
 const settingsFilePath = join(app.getPath('userData'), 'secure_keys.json')
+
+function getTargetWindow(sender?: Electron.WebContents): BrowserWindow | null {
+  if (sender) {
+    const owner = BrowserWindow.fromWebContents(sender)
+    if (owner && !owner.isDestroyed()) return owner
+  }
+  const focused = BrowserWindow.getFocusedWindow()
+  if (focused && !focused.isDestroyed()) return focused
+  if (mainWindow && !mainWindow.isDestroyed()) return mainWindow
+  return BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()) || null
+}
 
 function loadEncryptedKeys(): Record<string, string> {
   try {
@@ -44,10 +57,13 @@ function saveEncryptedKeys(keys: Record<string, string>): boolean {
   }
 }
 
-function createWindow(): void {
-  mainWindow = new BrowserWindow({
+function createWindow(): BrowserWindow {
+  const offset = (appWindows.size % 5) * 24
+  const win = new BrowserWindow({
     width: 1440,
     height: 900,
+    x: appWindows.size > 0 ? 80 + offset : undefined,
+    y: appWindows.size > 0 ? 60 + offset : undefined,
     minWidth: 1024,
     minHeight: 700,
     show: false,
@@ -63,23 +79,59 @@ function createWindow(): void {
     }
   })
 
-  mainWindow.on('ready-to-show', () => {
-    mainWindow?.show()
+  appWindows.add(win)
+  mainWindow = win
+
+  win.on('focus', () => {
+    mainWindow = win
   })
 
-  mainWindow.webContents.setWindowOpenHandler((details) => {
+  win.on('closed', () => {
+    appWindows.delete(win)
+    if (mainWindow === win) {
+      mainWindow = appWindows.values().next().value || null
+    }
+  })
+
+  win.on('ready-to-show', () => {
+    win.show()
+  })
+
+  win.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
   })
 
   if (process.env.ELECTRON_RENDERER_URL) {
-    mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
+    win.loadURL(process.env.ELECTRON_RENDERER_URL)
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    win.loadFile(join(__dirname, '../renderer/index.html'))
   }
+
+  return win
+}
+
+function sendMenuActionToWindow(action: MenuAction): void {
+  const win = getTargetWindow()
+  if (!win) {
+    const fresh = createWindow()
+    fresh.webContents.once('did-finish-load', () => {
+      if (!fresh.isDestroyed()) fresh.webContents.send('menu:action', action)
+    })
+    return
+  }
+  if (win.isMinimized()) win.restore()
+  win.focus()
+  win.webContents.send('menu:action', action)
 }
 
 app.whenReady().then(() => {
+  setupApplicationMenu({
+    onNewWindow: () => createWindow(),
+    onOpenFolderAction: () => sendMenuActionToWindow('file:open-folder'),
+    onOpenRepo: () => shell.openExternal(`https://github.com/${OMNIDEV_GITHUB_REPO}`),
+    onSendAction: (action) => sendMenuActionToWindow(action)
+  })
   createWindow()
 
   app.on('activate', () => {
@@ -92,12 +144,16 @@ app.on('window-all-closed', () => {
 })
 
 // --- Window Controls ---
-ipcMain.on('window:minimize', () => mainWindow?.minimize())
-ipcMain.on('window:maximize', () => {
-  if (mainWindow?.isMaximized()) mainWindow.unmaximize()
-  else mainWindow?.maximize()
+ipcMain.on('window:minimize', (event) => getTargetWindow(event.sender)?.minimize())
+ipcMain.on('window:maximize', (event) => {
+  const target = getTargetWindow(event.sender)
+  if (target?.isMaximized()) target.unmaximize()
+  else target?.maximize()
 })
-ipcMain.on('window:close', () => mainWindow?.close())
+ipcMain.on('window:close', (event) => getTargetWindow(event.sender)?.close())
+ipcMain.on('window:new', () => {
+  createWindow()
+})
 
 // --- File System IPC Handlers ---
 ipcMain.handle('fs:openFolderDialog', async () => {
@@ -929,9 +985,10 @@ ipcMain.handle('extensions:listInstalled', async () => {
   return results
 })
 
-ipcMain.handle('extensions:installVsix', async () => {
-  if (!mainWindow) return { success: false, error: 'No main window' }
-  const result = await dialog.showOpenDialog(mainWindow, {
+ipcMain.handle('extensions:installVsix', async (event) => {
+  const target = getTargetWindow(event.sender)
+  if (!target) return { success: false, error: 'No main window' }
+  const result = await dialog.showOpenDialog(target, {
     title: 'Install from VSIX',
     properties: ['openFile'],
     filters: [{ name: 'VS Code Extension (.vsix)', extensions: ['vsix', 'zip'] }]
@@ -1067,14 +1124,16 @@ let updaterState: UpdaterState = {
 }
 
 function broadcastUpdaterState() {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('app:updaterStatus', {
-      status: updaterState.status,
-      percent: updaterState.percent,
-      message: updaterState.message,
-      version: updaterState.version,
-      ready: updaterState.status === 'ready'
-    })
+  for (const win of appWindows) {
+    if (!win.isDestroyed()) {
+      win.webContents.send('app:updaterStatus', {
+        status: updaterState.status,
+        percent: updaterState.percent,
+        message: updaterState.message,
+        version: updaterState.version,
+        ready: updaterState.status === 'ready'
+      })
+    }
   }
 }
 
