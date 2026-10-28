@@ -156,18 +156,48 @@ ipcMain.on('window:new', () => {
 })
 
 // --- File System IPC Handlers ---
-ipcMain.handle('fs:openFolderDialog', async () => {
-  if (!mainWindow) return null
-  const result = await dialog.showOpenDialog(mainWindow, {
+ipcMain.handle('fs:openFolderDialog', async (event) => {
+  const target = getTargetWindow(event.sender)
+  if (!target) return null
+  const result = await dialog.showOpenDialog(target, {
+    title: 'Open Folder',
     properties: ['openDirectory', 'createDirectory']
   })
   if (result.canceled || result.filePaths.length === 0) return null
   return result.filePaths[0]
 })
 
-ipcMain.handle('fs:openAnyDialog', async () => {
-  if (!mainWindow) return null
-  const result = await dialog.showOpenDialog(mainWindow, {
+ipcMain.handle('fs:openFileDialog', async (event) => {
+  const target = getTargetWindow(event.sender)
+  if (!target) return null
+  const result = await dialog.showOpenDialog(target, {
+    title: 'Open File',
+    properties: ['openFile']
+  })
+  if (result.canceled || result.filePaths.length === 0) return null
+  return result.filePaths[0]
+})
+
+ipcMain.handle('fs:createFileDialog', async (event) => {
+  const target = getTargetWindow(event.sender)
+  if (!target) return null
+  const result = await dialog.showSaveDialog(target, {
+    title: 'New File',
+    buttonLabel: 'Create File',
+    defaultPath: path.join(app.getPath('documents'), 'untitled.ts')
+  })
+  if (result.canceled || !result.filePath) return null
+  fs.mkdirSync(path.dirname(result.filePath), { recursive: true })
+  if (!fs.existsSync(result.filePath)) {
+    fs.writeFileSync(result.filePath, '', 'utf-8')
+  }
+  return result.filePath
+})
+
+ipcMain.handle('fs:openAnyDialog', async (event) => {
+  const target = getTargetWindow(event.sender)
+  if (!target) return null
+  const result = await dialog.showOpenDialog(target, {
     properties: ['openFile', 'openDirectory', 'createDirectory']
   })
   if (result.canceled || result.filePaths.length === 0) return null
