@@ -39,9 +39,12 @@ export interface ElectronAPI {
   minimize: () => void
   maximize: () => void
   close: () => void
+  newWindow: () => void
 
   // File System Operations
   openFolderDialog: () => Promise<string | null>
+  openFileDialog: () => Promise<string | null>
+  createFileDialog: () => Promise<string | null>
   openAnyDialog: () => Promise<{ path: string; isDirectory: boolean } | null>
   readDirectory: (dirPath: string) => Promise<FileItem[]>
   readFile: (filePath: string) => Promise<string>
@@ -186,14 +189,20 @@ export interface ElectronAPI {
       ready: boolean
     }) => void
   ) => () => void
+
+  // Native macOS/Desktop Menu Events
+  onMenuAction: (callback: (action: string) => void) => () => void
 }
 
 const api: ElectronAPI = {
   minimize: () => ipcRenderer.send('window:minimize'),
   maximize: () => ipcRenderer.send('window:maximize'),
   close: () => ipcRenderer.send('window:close'),
+  newWindow: () => ipcRenderer.send('window:new'),
 
   openFolderDialog: () => ipcRenderer.invoke('fs:openFolderDialog'),
+  openFileDialog: () => ipcRenderer.invoke('fs:openFileDialog'),
+  createFileDialog: () => ipcRenderer.invoke('fs:createFileDialog'),
   openAnyDialog: () => ipcRenderer.invoke('fs:openAnyDialog'),
   readDirectory: (dirPath: string) => ipcRenderer.invoke('fs:readDirectory', dirPath),
   readFile: (filePath: string) => ipcRenderer.invoke('fs:readFile', filePath),
@@ -289,6 +298,12 @@ const api: ElectronAPI = {
     const handler = (_event: any, st: any) => callback(st)
     ipcRenderer.on('app:updaterStatus', handler)
     return () => ipcRenderer.removeListener('app:updaterStatus', handler)
+  },
+
+  onMenuAction: (callback) => {
+    const handler = (_event: any, action: string) => callback(action)
+    ipcRenderer.on('menu:action', handler)
+    return () => ipcRenderer.removeListener('menu:action', handler)
   }
 }
 
