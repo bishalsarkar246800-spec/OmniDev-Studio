@@ -429,7 +429,7 @@ export default function App() {
     refreshFiles()
   }
 
-  // Global IDE Keyboard Shortcuts (Cmd+P, Cmd+Shift+P, Cmd+B, Cmd+J, Cmd+S)
+  // Global IDE Keyboard Shortcuts (Cmd+P, Cmd+Shift+P, Cmd+B, Cmd+J, Cmd+S, Cmd+N, Cmd+O, Cmd+,)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return
@@ -443,6 +443,16 @@ export default function App() {
       } else if (key === 'j') {
         e.preventDefault()
         setShowTerminal((s) => !s)
+      } else if (key === ',') {
+        e.preventDefault()
+        setIsSettingsOpen(true)
+      } else if (key === 'n' && !e.altKey) {
+        e.preventDefault()
+        handleTriggerNewItem(projectPath, e.shiftKey ? 'folder' : 'file')
+      } else if (key === 'o') {
+        e.preventDefault()
+        if (e.shiftKey) handleOpenFolder()
+        else handleOpenFile()
       } else if (key === 's') {
         if (activeEditorView === 'file' && activeFilePath) {
           e.preventDefault()
@@ -452,7 +462,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeEditorView, activeFilePath, fileContents])
+  }, [activeEditorView, activeFilePath, fileContents, projectPath])
 
   const handleCheckForUpdates = async (manual = false) => {
     const api = window.electronAPI
