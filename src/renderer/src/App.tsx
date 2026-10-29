@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import Editor, { useMonaco } from '@monaco-editor/react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import {
@@ -248,6 +248,17 @@ export default function App() {
     }
   }
 
+  const handleOpenFile = async () => {
+    if (!window.electronAPI?.openFileDialog) {
+      await handleOpenAny()
+      return
+    }
+    const chosenPath = await window.electronAPI.openFileDialog()
+    if (chosenPath) {
+      await handleSelectFile(chosenPath)
+    }
+  }
+
   const handleOpenAny = async () => {
     if (!window.electronAPI?.openAnyDialog) {
       await handleOpenFolder()
@@ -333,6 +344,27 @@ export default function App() {
     }
   }
 
+  const handleCloseActiveEditor = () => {
+    if (activeEditorView === 'file' && activeFilePath) {
+      const remaining = openTabs.filter((t) => t !== activeFilePath)
+      setOpenTabs(remaining)
+      if (remaining.length > 0) {
+        setActiveFilePath(remaining[remaining.length - 1])
+        setActiveEditorView('file')
+      } else {
+        setActiveFilePath(null)
+        if (showWelcomeTab) setActiveEditorView('welcome')
+        else if (selectedExtension) setActiveEditorView('extension')
+      }
+    } else if (activeEditorView === 'welcome') {
+      setShowWelcomeTab(false)
+      if (openTabs.length > 0) {
+        setActiveFilePath(openTabs[openTabs.length - 1])
+        setActiveEditorView('file')
+      }
+    }
+  }
+
   const handleSaveActiveFile = async () => {
     if (!activeFilePath || !window.electronAPI) return
     const content = fileContents[activeFilePath] || ''
@@ -342,10 +374,22 @@ export default function App() {
     refreshFiles()
   }
 
-  const handleTriggerNewItem = (parentPath: string | null, type: 'file' | 'folder') => {
+  const handleTriggerNewItem = async (parentPath: string | null, type: 'file' | 'folder') => {
+    const resolvedParent = parentPath || projectPath
+    if (!resolvedParent) {
+      if (type === 'file' && window.electronAPI?.createFileDialog) {
+        const createdPath = await window.electronAPI.createFileDialog()
+        if (createdPath) {
+          await handleSelectFile(createdPath)
+        }
+      } else {
+        await handleOpenFolder()
+      }
+      return
+    }
     setNewItemModal({
       isOpen: true,
-      parentPath: parentPath || projectPath,
+      parentPath: resolvedParent,
       type
     })
   }
@@ -507,6 +551,76 @@ export default function App() {
 
     return () => {
       clearTimeout(timer)
+      if (typeof unsubscribe === 'function') unsubscribe()
+    }
+  }, [])
+
+  const menuActionHandlerRef = useRef<(action: string) => void>(() => {})
+  menuActionHandlerRef.current = (action: string) => {
+    switch (action) {
+      case 'app:settings':
+        setIsSettingsOpen(true)
+        break
+      case 'app:check-updates':
+        handleCheckForUpdates(true)
+        break
+      case 'app:welcome':
+        setShowWelcomeTab(true)
+        setActiveEditorView('welcome')
+        break
+      case 'file:new-file':
+        handleTriggerNewItem(projectPath, 'file')
+        break
+      case 'file:new-folder':
+        handleTriggerNewItem(projectPath, 'folder')
+        break
+      case 'file:open-file':
+        handleOpenFile()
+        break
+      case 'file:open-folder':
+        handleOpenFolder()
+        break
+      case 'file:save':
+        handleSaveActiveFile()
+        break
+      case 'file:close-editor':
+        handleCloseActiveEditor()
+        break
+      case 'view:command-palette':
+        setCommandPalette({ isOpen: true, mode: 'commands' })
+        break
+      case 'view:quick-open':
+        setCommandPalette({ isOpen: true, mode: 'files' })
+        break
+      case 'view:explorer':
+        setActiveActivity('files')
+        setShowLeftSidebar(true)
+        break
+      case 'view:git':
+        setActiveActivity('git')
+        setShowLeftSidebar(true)
+        break
+      case 'view:extensions':
+        setActiveActivity('extensions')
+        setShowLeftSidebar(true)
+        break
+      case 'view:toggle-sidebar':
+        setShowLeftSidebar((s) => !s)
+        break
+      case 'view:toggle-terminal':
+        setShowTerminal((s) => !s)
+        break
+      case 'terminal:new':
+        setShowTerminal(true)
+        break
+    }
+  }
+
+  useEffect(() => {
+    const unsubscribe = window.electronAPI?.onMenuAction?.((action) => {
+      menuActionHandlerRef.current(action)
+    })
+    return () => {
       if (typeof unsubscribe === 'function') unsubscribe()
     }
   }, [])
