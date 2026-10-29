@@ -23,13 +23,13 @@ export const DiffReviewModal: React.FC<DiffReviewModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-6">
-      <div className="bg-[#0e1117] border border-[#1e2430] w-full max-w-5xl h-[85vh] rounded-lg shadow-2xl flex flex-col overflow-hidden">
+      <div className="bg-[#14171d] border border-zinc-800 w-full max-w-5xl h-[85vh] rounded-lg shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-[#121620] border-b border-[#1e2430]">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-[#181b21] border-b border-zinc-800">
           <div className="flex items-center space-x-2">
-            <FileCode className="w-4 h-4 text-indigo-400" />
-            <span className="text-xs font-semibold text-gray-200">Review AI Agent Proposed Changes</span>
-            <span className="text-xs text-gray-400">({filePath})</span>
+            <FileCode className="w-4 h-4 text-sky-400" />
+            <span className="text-xs font-semibold text-zinc-200">Review AI Agent Proposed Changes</span>
+            <span className="text-xs text-zinc-400">({filePath})</span>
           </div>
 
           <div className="flex items-center space-x-2">
@@ -51,7 +51,7 @@ export const DiffReviewModal: React.FC<DiffReviewModalProps> = ({
         </div>
 
         {/* Diff Monaco View */}
-        <div className="flex-1 w-full bg-[#090a0f]">
+        <div className="flex-1 w-full bg-[#111317]">
           <DiffEditor
             original={originalContent}
             modified={modifiedContent}
