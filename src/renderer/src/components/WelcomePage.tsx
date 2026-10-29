@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import {
   FilePlus,
+  FolderPlus,
   FolderOpen,
   GitBranch,
   Link2,
@@ -207,6 +208,8 @@ export const WelcomePage: React.FC<{
   showOnStartup: boolean
   onToggleShowOnStartup: (val: boolean) => void
   onNewFile: () => void
+  onNewFolder?: () => void
+  onOpenFolder?: () => void
   onOpenAny: () => void
   onOpenFolderPath: (path: string) => void
   onRemoveRecentFolder: (path: string) => void
@@ -221,6 +224,8 @@ export const WelcomePage: React.FC<{
   showOnStartup,
   onToggleShowOnStartup,
   onNewFile,
+  onNewFolder,
+  onOpenFolder,
   onOpenAny,
   onOpenFolderPath,
   onRemoveRecentFolder,
@@ -480,12 +485,28 @@ export const WelcomePage: React.FC<{
                   <FilePlus className="w-4 h-4 shrink-0" />
                   <span>New File...</span>
                 </button>
+                {onNewFolder && (
+                  <button
+                    onClick={onNewFolder}
+                    className="flex items-center space-x-2.5 text-[#3794ff] hover:text-[#66b0ff] transition-colors py-0.5"
+                  >
+                    <FolderPlus className="w-4 h-4 shrink-0" />
+                    <span>New Folder...</span>
+                  </button>
+                )}
+                <button
+                  onClick={onOpenFolder || onOpenAny}
+                  className="flex items-center space-x-2.5 text-[#3794ff] hover:text-[#66b0ff] transition-colors py-0.5"
+                >
+                  <FolderOpen className="w-4 h-4 shrink-0" />
+                  <span>Open Folder...</span>
+                </button>
                 <button
                   onClick={onOpenAny}
                   className="flex items-center space-x-2.5 text-[#3794ff] hover:text-[#66b0ff] transition-colors py-0.5"
                 >
                   <FolderOpen className="w-4 h-4 shrink-0" />
-                  <span>Open...</span>
+                  <span>Open File or Workspace...</span>
                 </button>
                 <button
                   onClick={() => setIsCloningModal(true)}

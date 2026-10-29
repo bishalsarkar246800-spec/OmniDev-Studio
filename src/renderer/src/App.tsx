@@ -1311,6 +1311,8 @@ export default function App() {
                           localStorage.setItem('omnidev_show_welcome', String(val))
                         }}
                         onNewFile={() => handleTriggerNewItem(projectPath, 'file')}
+                        onNewFolder={() => handleTriggerNewItem(projectPath, 'folder')}
+                        onOpenFolder={handleOpenFolder}
                         onOpenAny={handleOpenAny}
                         onOpenFolderPath={handleOpenFolderPath}
                         onRemoveRecentFolder={(target) => {
