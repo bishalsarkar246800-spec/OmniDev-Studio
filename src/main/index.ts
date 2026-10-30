@@ -1154,7 +1154,7 @@ let updaterState: UpdaterState = {
 }
 
 function broadcastUpdaterState() {
-  for (const win of appWindows) {
+  Array.from(appWindows).forEach((win) => {
     if (!win.isDestroyed()) {
       win.webContents.send('app:updaterStatus', {
         status: updaterState.status,
@@ -1164,7 +1164,7 @@ function broadcastUpdaterState() {
         ready: updaterState.status === 'ready'
       })
     }
-  }
+  })
 }
 
 function parseVersionTuple(ver: string): [number, number, number] {
