@@ -230,4 +230,22 @@ export function setupApplicationMenu(handlers: AppMenuHandlers): void {
   ]
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+
+  if (isMac && app.dock) {
+    const dockMenu = Menu.buildFromTemplate([
+      {
+        label: 'New Window',
+        click: () => handlers.onNewWindow()
+      },
+      {
+        label: 'New File...',
+        click: send('file:new-file')
+      },
+      {
+        label: 'Open Folder...',
+        click: () => handlers.onOpenFolderAction()
+      }
+    ])
+    app.dock.setMenu(dockMenu)
+  }
 }
