@@ -12,6 +12,22 @@ All-in-One Desktop AI Coding, Terminal, Git Graph & Live Preview Workspace built
 - **VS Code Extensions & VSIX Support**: Sync local `~/.vscode/extensions`, search the Open-VSX Marketplace live, inspect walkthroughs/READMEs, or install `.vsix` packages directly.
 - **Live Browser Preview & Docker Panel**: Built-in localhost dev server detection with Desktop (`100%`), Tablet (`768px`), and Mobile (`390px`) viewport toggles plus Docker container lifecycle controls.
 - **In-App OTA Auto-Updater**: Built-in Check for Updates menu/command bar with download progress, Zip Slip archive verification, and seamless macOS restart-to-update.
+- **Native macOS Application Menu**: Full macOS `OmniDev Studio`, `File`, `Edit`, `View`, `Terminal`, `Window`, and `Help` menu bar plus Dock menu quick actions.
+
+## Native Menu & Keyboard Shortcuts
+
+| Action | Shortcut |
+| --- | --- |
+| New File... | `Cmd+N` |
+| New Folder... | `Cmd+Shift+N` |
+| New Window | `Cmd+Option+N` |
+| Open File... | `Cmd+O` |
+| Open Folder... | `Cmd+Shift+O` |
+| Save Active File | `Cmd+S` |
+| Quick Open | `Cmd+P` |
+| Command Palette | `Cmd+Shift+P` |
+| Toggle Sidebar / Terminal | `Cmd+B` / `Cmd+J` |
+| Settings... | `Cmd+,` |
 
 ## Tech Stack
 
