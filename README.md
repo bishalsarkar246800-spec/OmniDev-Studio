@@ -10,7 +10,7 @@
 [![Electron](https://img.shields.io/badge/Electron-Vite-47848F?style=flat&logo=electron&logoColor=white)](https://electron-vite.org/)
 [![React](https://img.shields.io/badge/React-TypeScript-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev/)
 [![Monaco](https://img.shields.io/badge/Editor-Monaco%200.52-007ACC?style=flat&logo=visualstudiocode&logoColor=white)](#tech-stack--architecture)
-[![Version](https://img.shields.io/badge/Version-1.1.0-8B5CF6?style=flat)](package.json)
+[![Version](https://img.shields.io/badge/Version-1.2.0-8B5CF6?style=flat)](package.json)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat)](package.json)
 
 </div>
@@ -65,8 +65,16 @@ OmniDev-Studio/
 │           └── themes/             # 15 bundled JSON color themes
 ├── electron.vite.config.ts         # Main, preload, and renderer build config
 ├── electron-builder.yml            # macOS arm64 distribution config
-└── package.json                    # Scripts and dependencies (v1.1.0)
+└── package.json                    # Scripts and dependencies (v1.2.0)
 ```
+
+---
+
+## Install & Auto-Updates (macOS DMG)
+
+Download `OmniDev-Studio-<version>-arm64.dmg` from [GitHub Releases](https://github.com/bishalsarkar246800-spec/OmniDev-Studio/releases/latest) and drag **OmniDev Studio.app** into **Applications**.
+
+Once installed, OmniDev Studio automatically checks GitHub Releases on launch and periodically in the background. Whenever a newer release is published, a **Download Update** button appears in the top bar (and bottom-right prompt) for one-click in-place updates.
 
 ---
 
