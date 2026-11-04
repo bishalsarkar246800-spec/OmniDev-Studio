@@ -94,14 +94,14 @@ export const DockerPanel: React.FC = () => {
             return (
               <div
                 key={c.id}
-                className="p-2.5 rounded border border-white/10 bg-black/20 hover:bg-black/30 flex flex-col space-y-1.5 transition-colors"
+                className="p-2.5 rounded border border-zinc-800/80 bg-[#14171d] hover:bg-[#181b21] flex flex-col space-y-1.5 transition-colors"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-1.5">
                     <span
-                      className={`w-2 h-2 rounded-full ${isRunning ? 'bg-emerald-400' : 'bg-gray-500'}`}
+                      className={`w-2 h-2 rounded-full ${isRunning ? 'bg-emerald-400' : 'bg-zinc-500'}`}
                     />
-                    <span className="font-semibold text-gray-200 truncate max-w-[140px]">{c.names}</span>
+                    <span className="font-semibold text-zinc-200 truncate max-w-[140px]">{c.names}</span>
                   </div>
                   <div className="flex items-center space-x-1">
                     {isRunning ? (
@@ -131,10 +131,10 @@ export const DockerPanel: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="text-[11px] text-gray-400 space-y-0.5">
+                <div className="text-[11px] text-zinc-400 space-y-0.5">
                   <p className="truncate">Image: {c.image}</p>
                   <p>Status: {c.status}</p>
-                  {c.ports && <p className="text-indigo-400 truncate">Ports: {c.ports}</p>}
+                  {c.ports && <p className="text-sky-400 truncate">Ports: {c.ports}</p>}
                 </div>
               </div>
             )
