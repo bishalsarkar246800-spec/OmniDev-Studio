@@ -84,7 +84,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({ detectedUrl }) => {
               setUrl(detectedUrl)
               setInputUrl(detectedUrl)
             }}
-            className="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-[11px] font-medium"
+            className="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-[11px] font-medium"
           >
             Load in Preview
           </button>
@@ -92,26 +92,26 @@ export const LivePreview: React.FC<LivePreviewProps> = ({ detectedUrl }) => {
       )}
 
       {/* Browser Controls Toolbar */}
-      <div className="flex items-center justify-between px-3 py-1.5 bg-[#0e1117] border-b border-[#1e2430] space-x-2">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-[#14171d] border-b border-zinc-800/80 space-x-2">
         <div className="flex items-center space-x-1">
           <button
             onClick={handleBack}
             title="Back"
-            className="p-1 text-gray-400 hover:text-white hover:bg-[#1e2430] rounded"
+            className="p-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 rounded"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={handleForward}
             title="Forward"
-            className="p-1 text-gray-400 hover:text-white hover:bg-[#1e2430] rounded"
+            className="p-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 rounded"
           >
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={handleReload}
             title="Reload"
-            className="p-1 text-gray-400 hover:text-white hover:bg-[#1e2430] rounded"
+            className="p-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 rounded"
           >
             <RotateCw className="w-3.5 h-3.5" />
           </button>
@@ -123,19 +123,19 @@ export const LivePreview: React.FC<LivePreviewProps> = ({ detectedUrl }) => {
             type="text"
             value={inputUrl}
             onChange={(e) => setInputUrl(e.target.value)}
-            className="w-full bg-[#090a0f] border border-[#1e2430] focus:border-indigo-500 rounded px-2.5 py-0.5 text-xs text-gray-200 outline-none"
+            className="w-full bg-[#111317] border border-zinc-800 focus:border-blue-500/80 rounded px-2.5 py-0.5 text-xs text-zinc-200 outline-none"
             placeholder="http://localhost:5173"
           />
         </form>
 
         {/* Viewport Toggles and Tools */}
         <div className="flex items-center space-x-1">
-          <div className="flex items-center bg-[#161a23] rounded p-0.5 border border-[#1e2430]">
+          <div className="flex items-center bg-[#181b21] rounded p-0.5 border border-zinc-800">
             <button
               onClick={() => setViewport('desktop')}
               title="Desktop View (100%)"
               className={`p-1 rounded ${
-                viewport === 'desktop' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white'
+                viewport === 'desktop' ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-white'
               }`}
             >
               <Laptop className="w-3 h-3" />
@@ -144,7 +144,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({ detectedUrl }) => {
               onClick={() => setViewport('tablet')}
               title="Tablet View (768px)"
               className={`p-1 rounded ${
-                viewport === 'tablet' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white'
+                viewport === 'tablet' ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-white'
               }`}
             >
               <Tablet className="w-3 h-3" />
@@ -153,7 +153,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({ detectedUrl }) => {
               onClick={() => setViewport('mobile')}
               title="Mobile View (390px)"
               className={`p-1 rounded ${
-                viewport === 'mobile' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white'
+                viewport === 'mobile' ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-white'
               }`}
             >
               <Smartphone className="w-3 h-3" />
@@ -163,14 +163,14 @@ export const LivePreview: React.FC<LivePreviewProps> = ({ detectedUrl }) => {
           <button
             onClick={handleToggleDevTools}
             title="Toggle DevTools"
-            className="p-1 text-gray-400 hover:text-white hover:bg-[#1e2430] rounded"
+            className="p-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 rounded"
           >
             <Code2 className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={handleOpenExternal}
             title="Open in default browser"
-            className="p-1 text-gray-400 hover:text-white hover:bg-[#1e2430] rounded"
+            className="p-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 rounded"
           >
             <ExternalLink className="w-3.5 h-3.5" />
           </button>
@@ -178,7 +178,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({ detectedUrl }) => {
       </div>
 
       {/* Embedded Webview Container */}
-      <div className="flex-1 flex justify-center items-stretch bg-[#050608] overflow-hidden p-2">
+      <div className="flex-1 flex justify-center items-stretch bg-[#0d0f13] overflow-hidden p-2">
         <div
           className="h-full bg-white rounded-md shadow-2xl overflow-hidden transition-all duration-200"
           style={{ width: getViewportWidth() }}
