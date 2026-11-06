@@ -144,19 +144,19 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   }
 
   return (
-    <div className="flex flex-col h-full w-full bg-[#090a0f] border-l border-[#1e2430]">
+    <div className="flex flex-col h-full w-full bg-[#111317] border-l border-zinc-800/80">
       {/* Header controls */}
-      <div className="flex items-center justify-between px-3 py-2 bg-[#0e1117] border-b border-[#1e2430]">
+      <div className="flex items-center justify-between px-3 py-2 bg-[#14171d] border-b border-zinc-800/80">
         <div className="flex items-center space-x-1.5">
-          <Sparkles className="w-4 h-4 text-indigo-400" />
-          <span className="text-xs font-semibold text-gray-200">AI Assistant</span>
+          <Sparkles className="w-4 h-4 text-amber-400" />
+          <span className="text-xs font-semibold text-zinc-200">AI Assistant</span>
         </div>
 
         <div className="flex items-center space-x-1">
           <select
             value={provider}
             onChange={(e) => handleProviderChange(e.target.value)}
-            className="bg-[#161a23] border border-[#1e2430] text-gray-300 text-[11px] rounded px-1.5 py-0.5 outline-none"
+            className="bg-[#181b21] border border-zinc-700/80 text-zinc-200 text-[11px] rounded px-1.5 py-0.5 outline-none"
           >
             <option value="gemini">Gemini</option>
             <option value="deepseek">DeepSeek</option>
@@ -169,7 +169,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             type="text"
             value={model}
             onChange={(e) => setModel(e.target.value)}
-            className="w-24 bg-[#161a23] border border-[#1e2430] text-gray-300 text-[11px] rounded px-1.5 py-0.5 outline-none"
+            className="w-24 bg-[#181b21] border border-zinc-700/80 text-zinc-200 text-[11px] rounded px-1.5 py-0.5 outline-none"
             placeholder="model id"
           />
         </div>
