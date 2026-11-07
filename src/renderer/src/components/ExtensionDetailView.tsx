@@ -41,10 +41,10 @@ export const ExtensionDetailView: React.FC<{
     extension.id.includes('tokyo-night')
 
   return (
-    <div className="h-full w-full overflow-y-auto text-gray-200 select-text p-8 max-w-4xl mx-auto">
+    <div className="h-full w-full overflow-y-auto text-zinc-200 select-text p-8 max-w-4xl mx-auto">
       {/* Top Banner */}
-      <div className="flex items-start space-x-6 pb-6 border-b border-white/10">
-        <div className="w-24 h-24 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center shrink-0 overflow-hidden p-2">
+      <div className="flex items-start space-x-6 pb-6 border-b border-zinc-800/80">
+        <div className="w-24 h-24 rounded-xl bg-[#181b21] border border-zinc-800 flex items-center justify-center shrink-0 overflow-hidden p-2">
           {extension.iconUrl ? (
             <img
               src={extension.iconUrl}
@@ -138,7 +138,7 @@ export const ExtensionDetailView: React.FC<{
             {isTheme && onApplyTheme && (
               <button
                 onClick={() => onApplyTheme(extension.id)}
-                className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded text-xs font-medium bg-indigo-600/80 hover:bg-indigo-500 text-white transition-colors"
+                className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded text-xs font-medium bg-blue-600/90 hover:bg-blue-500 text-white transition-colors"
               >
                 <span>Set Color Theme</span>
               </button>
@@ -147,7 +147,7 @@ export const ExtensionDetailView: React.FC<{
             {extension.walkthroughs && extension.walkthroughs.length > 0 && onOpenWalkthrough && (
               <button
                 onClick={() => onOpenWalkthrough(extension.walkthroughs![0].id)}
-                className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded text-xs font-medium bg-white/10 hover:bg-white/20 text-sky-300 transition-colors"
+                className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-sky-300 transition-colors"
               >
                 <Compass className="w-3.5 h-3.5" />
                 <span>Open Walkthrough</span>
@@ -158,26 +158,26 @@ export const ExtensionDetailView: React.FC<{
       </div>
 
       {/* Categories & Metadata */}
-      <div className="py-4 border-b border-white/10 flex items-center justify-between flex-wrap gap-3">
+      <div className="py-4 border-b border-zinc-800/80 flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-          <span className="text-xs text-gray-400">Categories:</span>
+          <span className="text-xs text-zinc-400">Categories:</span>
           {(extension.categories || ['Other']).map((cat) => (
             <span
               key={cat}
-              className="px-2 py-0.5 rounded bg-white/[0.07] border border-white/10 text-[11px] text-gray-300"
+              className="px-2 py-0.5 rounded bg-[#181b21] border border-zinc-800 text-[11px] text-zinc-300"
             >
               {cat}
             </span>
           ))}
         </div>
-        <span className="text-[11px] text-gray-500">
+        <span className="text-[11px] text-zinc-500">
           Source: {extension.source === 'vscode-local' ? 'Synced from VS Code (~/.vscode/extensions)' : extension.source === 'vsix' ? 'Installed from VSIX' : 'Open-VSX Marketplace'}
         </span>
       </div>
 
       {/* Walkthrough Steps Preview (if present) */}
       {extension.walkthroughs && extension.walkthroughs.length > 0 && (
-        <div className="py-5 border-b border-white/10 space-y-3">
+        <div className="py-5 border-b border-zinc-800/80 space-y-3">
           <h2 className="text-sm font-semibold text-white uppercase tracking-wider">
             Included Walkthroughs
           </h2>
@@ -185,10 +185,10 @@ export const ExtensionDetailView: React.FC<{
             {extension.walkthroughs.map((w) => (
               <div
                 key={w.id}
-                className="p-3 rounded-lg bg-white/[0.04] border border-white/10 space-y-1.5"
+                className="p-3 rounded-lg bg-[#181b21] border border-zinc-800 space-y-1.5"
               >
                 <div className="text-xs font-semibold text-white">{w.title}</div>
-                {w.description && <p className="text-[11px] text-gray-400">{w.description}</p>}
+                {w.description && <p className="text-[11px] text-zinc-400">{w.description}</p>}
                 <div className="text-[10px] text-sky-400">{w.steps.length} interactive steps</div>
               </div>
             ))}
@@ -200,11 +200,11 @@ export const ExtensionDetailView: React.FC<{
       <div className="py-6 space-y-3">
         <h2 className="text-sm font-semibold text-white uppercase tracking-wider">Details</h2>
         {extension.readme ? (
-          <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-gray-300 bg-black/20 p-4 rounded-lg border border-white/10">
+          <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-300 bg-[#14171d] p-4 rounded-lg border border-zinc-800">
             {extension.readme}
           </pre>
         ) : (
-          <div className="text-xs text-gray-400 space-y-2 bg-black/20 p-4 rounded-lg border border-white/10">
+          <div className="text-xs text-zinc-400 space-y-2 bg-[#14171d] p-4 rounded-lg border border-zinc-800">
             <p>
               <strong>{extension.name}</strong> ({extension.id}) by{' '}
               <strong>{extension.publisher}</strong>.
