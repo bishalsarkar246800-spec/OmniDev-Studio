@@ -581,7 +581,7 @@ export const ExtensionsPanel: React.FC<{
         </div>
 
         {showFilterMenu && (
-          <div className="absolute right-2 top-9 z-30 w-48 rounded bg-[#252526] border border-[#454545] shadow-xl py-1 text-[11px] text-gray-200">
+          <div className="absolute right-2 top-9 z-30 w-52 rounded-md bg-[#181b21] border border-zinc-700/80 shadow-xl py-1 text-[11px] text-zinc-200">
             {[
               { label: 'All (Installed + Recommended)', value: '' },
               { label: 'Installed (@installed)', value: '@installed' },
@@ -596,19 +596,19 @@ export const ExtensionsPanel: React.FC<{
                   setSearch(opt.value)
                   setShowFilterMenu(false)
                 }}
-                className="w-full text-left px-3 py-1.5 hover:bg-[#094771] flex items-center space-x-2"
+                className="w-full text-left px-3 py-1.5 hover:bg-zinc-800 flex items-center space-x-2 transition-colors"
               >
-                <ListFilter className="w-3 h-3 text-gray-400" />
+                <ListFilter className="w-3 h-3 text-zinc-400" />
                 <span>{opt.label}</span>
               </button>
             ))}
-            <div className="border-t border-white/10 my-1" />
+            <div className="border-t border-zinc-800 my-1" />
             <button
               onClick={() => {
                 setShowFilterMenu(false)
                 handleInstallVsix()
               }}
-              className="w-full text-left px-3 py-1.5 hover:bg-[#094771] flex items-center space-x-2 text-sky-300"
+              className="w-full text-left px-3 py-1.5 hover:bg-zinc-800 flex items-center space-x-2 text-sky-300 transition-colors"
             >
               <Package className="w-3 h-3" />
               <span>Install from VSIX...</span>
@@ -624,17 +624,17 @@ export const ExtensionsPanel: React.FC<{
           <div>
             <button
               onClick={() => setShowInstalled(!showInstalled)}
-              className="w-full px-2 py-1.5 bg-white/[0.03] hover:bg-white/[0.06] border-b border-white/[0.05] flex items-center justify-between text-[11px] font-semibold text-gray-300"
+              className="w-full px-2 py-1.5 bg-[#181b21]/80 hover:bg-[#1f232b] border-b border-zinc-800/70 flex items-center justify-between text-[11px] font-semibold text-zinc-300 transition-colors"
             >
               <span className="flex items-center space-x-1 uppercase tracking-wider text-[10.5px]">
                 {showInstalled ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
+                  <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
                 )}
                 <span>Installed</span>
               </span>
-              <span className="px-1.5 py-[1px] rounded-full bg-white/10 text-[10px] text-gray-300">
+              <span className="px-1.5 py-[1px] rounded-full bg-zinc-800 text-[10px] text-zinc-300">
                 {filteredInstalled.length}
               </span>
             </button>
@@ -648,17 +648,17 @@ export const ExtensionsPanel: React.FC<{
           <div>
             <button
               onClick={() => setShowRecommended(!showRecommended)}
-              className="w-full px-2 py-1.5 bg-white/[0.03] hover:bg-white/[0.06] border-b border-white/[0.05] flex items-center justify-between text-[11px] font-semibold text-gray-300"
+              className="w-full px-2 py-1.5 bg-[#181b21]/80 hover:bg-[#1f232b] border-b border-zinc-800/70 flex items-center justify-between text-[11px] font-semibold text-zinc-300 transition-colors"
             >
               <span className="flex items-center space-x-1 uppercase tracking-wider text-[10.5px]">
                 {showRecommended ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
+                  <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
                 )}
                 <span>Recommended</span>
               </span>
-              <span className="px-1.5 py-[1px] rounded-full bg-white/10 text-[10px] text-gray-300">
+              <span className="px-1.5 py-[1px] rounded-full bg-zinc-800 text-[10px] text-zinc-300">
                 {filteredRecommended.length}
               </span>
             </button>
@@ -670,12 +670,12 @@ export const ExtensionsPanel: React.FC<{
         {/* LIVE OPEN-VSX MARKETPLACE RESULTS (when searching) */}
         {(searchingRemote || filteredMarketplace.length > 0) && (
           <div>
-            <div className="w-full px-2.5 py-1.5 bg-white/[0.03] border-b border-white/[0.05] flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-wider text-gray-300">
+            <div className="w-full px-2.5 py-1.5 bg-[#181b21]/80 border-b border-zinc-800/70 flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-wider text-zinc-300">
               <span>Marketplace</span>
               {searchingRemote ? (
                 <RotateCw className="w-3 h-3 animate-spin text-sky-400" />
               ) : (
-                <span className="px-1.5 py-[1px] rounded-full bg-white/10 text-[10px] text-gray-300">
+                <span className="px-1.5 py-[1px] rounded-full bg-zinc-800 text-[10px] text-zinc-300">
                   {filteredMarketplace.length}
                 </span>
               )}
