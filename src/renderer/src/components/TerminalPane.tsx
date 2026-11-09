@@ -13,7 +13,7 @@ interface TerminalTab {
 export const TerminalPane: React.FC<{
   bgColor?: string
   accentColor?: string
-}> = ({ bgColor = '#090a0f', accentColor = '#6366f1' }) => {
+}> = ({ bgColor = '#111317', accentColor = '#3b82f6' }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const [tabs, setTabs] = useState<TerminalTab[]>([])
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
@@ -144,11 +144,11 @@ export const TerminalPane: React.FC<{
 
   return (
     <div
-      className="flex flex-col h-full w-full border-t border-white/[0.08]"
+      className="flex flex-col h-full w-full border-t border-zinc-800/80"
       style={{ backgroundColor: bgColor }}
     >
       {/* Sleek VS Code Terminal Header */}
-      <div className="flex items-center justify-between px-3 h-8 border-b border-white/[0.06] bg-black/20 shrink-0 select-none">
+      <div className="flex items-center justify-between px-3 h-8 border-b border-zinc-800/80 bg-[#14171d] shrink-0 select-none">
         <div className="flex items-center space-x-4 text-[10.5px] uppercase tracking-wider font-semibold">
           <span className="text-gray-500 hidden sm:inline">Problems</span>
           <span className="text-gray-500 hidden sm:inline">Output</span>
