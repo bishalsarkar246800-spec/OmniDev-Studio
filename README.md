@@ -1,83 +1,46 @@
 # OmniDev Studio
 
-<p align="center">
-  <strong>The All-in-One AI Coding, Chat, Terminal & Live Preview Desktop Workspace for macOS</strong>
-</p>
+All-in-One Desktop AI Coding, Terminal, Git Graph & Live Preview Workspace built with Electron, React, TypeScript, Monaco Editor, and `xterm.js`.
 
----
+## Key Features
 
-## 🌟 Overview
-**OmniDev Studio** is a unified, high-performance developer workspace designed from the ground up for macOS (Apple Silicon `arm64`). It seamlessly converges four distinct developer environments into a single, cohesive, resizable dark-mode IDE:
+- **Retro CRT Identity & Obsidian Zinc UI**: Custom retro CRT terminal macOS app icon (`build/icon.png`, `build/icon.icns`) paired with an Obsidian Zinc surface palette (`#111317` / `#14171d` / `#181b21`) and full VS Code community theme support (Obsidian Zinc, JellyFish, Tokyo Night, Dracula, One Dark, Monokai, Night Owl, Nord, Cobalt2, GitHub Dark).
+- **Monaco Code Editor & Command Palette**: Syntax highlighting, multi-tab editing, quick file finder & command palette (`Cmd+K` / `Cmd+Shift+P`), and dedicated `NewItemModal` creation workflow.
+- **GitLens-Style Commit Graph & Diff Review**: Live commit graph visualization, branch status tracking, staged/unstaged changes, and side-by-side diff inspection.
+- **Integrated PTY Terminal**: Multi-tab native `zsh` shells powered by `node-pty` and `@xterm/xterm` with responsive fit sizing and clickable links.
+- **Free Web AI & Multi-Provider API Chat**: Embedded Web AI pane (Gemini, ChatGPT, Claude, DeepSeek, v0) alongside configurable API Chat using OS Keychain (`safeStorage`) encrypted key storage.
+- **VS Code Extensions & VSIX Support**: Sync local `~/.vscode/extensions`, search the Open-VSX Marketplace live, inspect walkthroughs/READMEs, or install `.vsix` packages directly.
+- **Live Browser Preview & Docker Panel**: Built-in localhost dev server detection with Desktop (`100%`), Tablet (`768px`), and Mobile (`390px`) viewport toggles plus Docker container lifecycle controls.
+- **In-App OTA Auto-Updater**: Built-in Check for Updates menu/command bar with download progress, Zip Slip archive verification, and seamless macOS restart-to-update.
 
-1. **Monaco Code Editor & Visual File Explorer**: Full multi-tab syntax highlighting, direct disk synchronization, and inline Diff Review (Accept / Reject / Revert).
-2. **Real macOS Zsh Terminal (`node-pty` + `xterm.js`)**: Real interactive shell inheriting host `PATH`, SSH keys, Docker, and developer runtimes.
-3. **Live Webview Preview (`<webview>`)**: Instant embedded browser preview with responsive viewports (Desktop / Tablet / Mobile) and automatic terminal `localhost` port detection.
-4. **Multi-Model AI Engine (BYOK)**: Integrated streaming support for **Google Gemini**, **OpenAI / ChatGPT**, **DeepSeek**, **Anthropic Claude**, and **Local Ollama** (`http://localhost:11434`) with hardware-backed `safeStorage` encryption.
+## Tech Stack
 
----
+- **Shell**: Electron 39 + `electron-vite` + `electron-builder`
+- **Frontend**: React 19, TypeScript 5.9, Tailwind CSS v4, Lucide Icons, `react-resizable-panels`
+- **Editor & Terminal**: `@monaco-editor/react`, `monaco-editor`, `@xterm/xterm`, `node-pty`
 
-## 🚀 Key Features
+## Quick Start
 
-### 1. Unified 4-Pane Obsidian Layout
-- **Left Panel**: Project explorer tree with file/folder creation, renaming, and deletion.
-- **Center-Top**: Multi-tab Monaco Editor with auto-saving and full language tokenization.
-- **Center-Bottom**: Real `/bin/zsh` terminal with multi-tab support and ANSI color support.
-- **Right Panel (Dual Mode)**: Instant toggle between **Live Webview Preview** and **Multi-Model AI Chat & Diff Review**.
-
-### 2. Live Preview with Auto-Port Detection
-- Scans terminal output for development servers (`http://localhost:5173`, `3000`, `8000`, `8501`).
-- Surfacing a 1-click **"Load in Preview"** banner.
-- Responsive viewports: Desktop (100%), Tablet (768px), and Mobile (390px).
-- Built-in navigation controls (Back, Forward, Reload, Open Externally, and DevTools inspection).
-
-### 3. Integrated Git & GitHub Workflow
-- Real-time Git status bar tracking current branch and modified file count.
-- One-click **Auto-Commit** with AI-generated conventional commit messages.
-- One-click **Push to GitHub** (`git push`).
-
-### 4. Zero Vendor Lock-in (BYOK)
-- Bring your own API keys for **Gemini**, **OpenAI**, **DeepSeek**, and **Claude**.
-- Run 100% free, private local models using **Ollama** (`llama3`, `mistral`, `deepseek-r1`, etc.).
-- Keys are encrypted locally using Electron's `safeStorage` (macOS Keychain) and never leaked to the renderer or Git.
-
----
-
-## 🛠️ Technology Stack
-- **Desktop Runtime**: Electron 39 (`contextIsolation: true`, `nodeIntegration: false`, `webviewTag: true`)
-- **Build Tool**: `electron-vite`
-- **Frontend Framework**: React 19 + TypeScript + Tailwind CSS
-- **Code Editor**: `@monaco-editor/react`
-- **Terminal Engine**: `node-pty` (compiled natively for `arm64`) + `@xterm/xterm` + `@xterm/addon-fit` + `@xterm/addon-web-links`
-- **UI Icons**: `lucide-react`
-
----
-
-## 💻 Development & Build
-
-### Prerequisites
-- macOS (Apple Silicon `arm64`)
-- Node.js >= 20.x
-- Git
-
-### Quick Start
 ```bash
-# Clone or navigate to the repository
-cd ~/Documents/"CSE PROJECT"/OmniDev-Studio
-
-# Install dependencies
 npm install
-
-# Start development workspace
 npm run dev
+```
+
+## Build & Package
+
+```bash
+# Typecheck main, preload, and renderer targets
+npm run typecheck
 
 # Build production bundle
 npm run build
+
+# Build unpacked macOS .app bundle into dist/mac-arm64/
+npm run build:unpack
 ```
 
----
+## Documentation
 
-## 🔒 Security Architecture
-Audited for Electron security standards:
-- **Zero Node Primitives Leaked**: The renderer is completely isolated from Node.js globals.
-- **Typed ContextBridge**: Strict unidirectional IPC messaging via `window.electronAPI`.
-- **Encrypted Keychain Storage**: Sensitive AI credentials never touch plaintext config files.
+- [CONTRIBUTING.md](./CONTRIBUTING.md)
+- [SECURITY.md](./SECURITY.md)
+- [CHANGELOG.md](./CHANGELOG.md)
