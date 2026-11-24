@@ -1,6 +1,6 @@
 {
   "name": "omnidev-studio",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "All-in-One AI Coding, Chat, Terminal & Live Preview Workspace",
   "main": "./out/main/index.js",
   "author": "Bishal Sarkar",
@@ -16,8 +16,8 @@
     "dev": "electron-vite dev",
     "build": "npm run typecheck && electron-vite build",
     "postinstall": "electron-builder install-app-deps",
-    "build:unpack": "npm run build && electron-builder --dir",
-    "build:mac": "npm run build && electron-builder --mac"
+    "build:unpack": "npm run build && electron-builder --dir -c.electronDist=node_modules/electron/dist",
+    "build:mac": "npm run build && electron-builder --mac -c.electronDist=node_modules/electron/dist"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.1",
