@@ -6,6 +6,7 @@ import {
   GitBranch,
   UploadCloud,
   FilePlus,
+  FolderPlus,
   Layers,
   Sparkles,
   Terminal as TerminalIcon,
@@ -25,6 +26,7 @@ import { ChatSidebar } from './components/ChatSidebar'
 import { WebAIPane } from './components/WebAIPane'
 import { SettingsModal } from './components/SettingsModal'
 import { DiffReviewModal } from './components/DiffReviewModal'
+import { NewItemModal } from './components/NewItemModal'
 import { POPULAR_THEMES, applyMonacoTheme } from './services/themes'
 
 export default function App() {
@@ -48,6 +50,17 @@ export default function App() {
   const [showLeftSidebar, setShowLeftSidebar] = useState(true)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
+
+  // New Item (File/Folder) Modal State
+  const [newItemModal, setNewItemModal] = useState<{
+    isOpen: boolean
+    parentPath: string | null
+    type: 'file' | 'folder'
+  }>({
+    isOpen: false,
+    parentPath: null,
+    type: 'file'
+  })
 
   // Git state
   const [gitStatus, setGitStatus] = useState<{ branch: string; modified: number; files: string[] }>({
@@ -131,13 +144,28 @@ export default function App() {
     refreshFiles()
   }
 
-  const handleCreateFile = async (parentPath: string) => {
-    const filename = prompt('Enter new file name:')
-    if (!filename || !window.electronAPI) return
-    const newFilePath = `${parentPath}/${filename}`
-    await window.electronAPI.createFile(newFilePath)
-    await refreshFiles()
-    handleSelectFile(newFilePath)
+  const handleTriggerNewItem = (parentPath: string | null, type: 'file' | 'folder') => {
+    setNewItemModal({
+      isOpen: true,
+      parentPath: parentPath || projectPath,
+      type
+    })
+  }
+
+  const handleConfirmCreateItem = async (name: string, type: 'file' | 'folder') => {
+    if (!window.electronAPI) return
+    const targetParent = newItemModal.parentPath || projectPath
+    if (!targetParent) return
+
+    const fullPath = `${targetParent}/${name}`
+    if (type === 'file') {
+      await window.electronAPI.createFile(fullPath)
+      await refreshFiles()
+      handleSelectFile(fullPath)
+    } else {
+      await window.electronAPI.createDirectory(fullPath)
+      await refreshFiles()
+    }
   }
 
   const handleDeleteFile = async (targetPath: string) => {
@@ -250,7 +278,25 @@ export default function App() {
           <div className="w-60 bg-[#0e1117] border-r border-[#1e2430] flex flex-col shrink-0">
             <div className="flex items-center justify-between px-3 py-2 border-b border-[#1e2430] text-xs font-semibold text-gray-300">
               <span className="uppercase tracking-wider text-[10px] text-gray-500">Explorer</span>
-              <div className="flex space-x-1">
+              <div className="flex items-center space-x-1">
+                {projectPath && (
+                  <>
+                    <button
+                      onClick={() => handleTriggerNewItem(projectPath, 'file')}
+                      title="New File"
+                      className="p-1 hover:bg-[#1e2430] rounded text-gray-400 hover:text-white"
+                    >
+                      <FilePlus className="w-3.5 h-3.5 text-indigo-400" />
+                    </button>
+                    <button
+                      onClick={() => handleTriggerNewItem(projectPath, 'folder')}
+                      title="New Folder"
+                      className="p-1 hover:bg-[#1e2430] rounded text-gray-400 hover:text-white"
+                    >
+                      <FolderPlus className="w-3.5 h-3.5 text-amber-400" />
+                    </button>
+                  </>
+                )}
                 <button
                   onClick={handleOpenFolder}
                   title="Open Local Folder"
@@ -258,15 +304,6 @@ export default function App() {
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
                 </button>
-                {projectPath && (
-                  <button
-                    onClick={() => handleCreateFile(projectPath)}
-                    title="New File"
-                    className="p-1 hover:bg-[#1e2430] rounded text-gray-400 hover:text-white"
-                  >
-                    <FilePlus className="w-3.5 h-3.5" />
-                  </button>
-                )}
               </div>
             </div>
 
@@ -275,7 +312,7 @@ export default function App() {
                 files={fileTree}
                 activeFilePath={activeFilePath}
                 onSelectFile={handleSelectFile}
-                onCreateFile={handleCreateFile}
+                onCreateFile={(parent) => handleTriggerNewItem(parent, 'file')}
                 onDeleteFile={handleDeleteFile}
               />
             </div>
@@ -434,6 +471,15 @@ export default function App() {
 
       {/* Modals */}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+
+      {/* Modern In-App Modal for Creating Files / Folders */}
+      <NewItemModal
+        isOpen={newItemModal.isOpen}
+        parentPath={newItemModal.parentPath}
+        type={newItemModal.type}
+        onClose={() => setNewItemModal({ ...newItemModal, isOpen: false })}
+        onCreate={handleConfirmCreateItem}
+      />
 
       {activeFilePath && (
         <DiffReviewModal
