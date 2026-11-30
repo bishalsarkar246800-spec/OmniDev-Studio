@@ -1,0 +1,404 @@
+import React, { useState, useEffect } from 'react'
+import Editor from '@monaco-editor/react'
+import {
+  FolderOpen,
+  Settings,
+  GitBranch,
+  UploadCloud,
+  FilePlus,
+  Play,
+  Layers,
+  Sparkles,
+  Terminal as TerminalIcon,
+  Eye,
+  PanelLeftClose,
+  PanelLeft,
+  X,
+  Save,
+  Check
+} from 'lucide-react'
+import { FileTree, FileNode } from './components/FileTree'
+import { TerminalPane } from './components/TerminalPane'
+import { LivePreview } from './components/LivePreview'
+import { ChatSidebar } from './components/ChatSidebar'
+import { SettingsModal } from './components/SettingsModal'
+import { DiffReviewModal } from './components/DiffReviewModal'
+
+export default function App() {
+  const [projectPath, setProjectPath] = useState<string | null>('/Users/apple/Documents/CSE PROJECT/OmniDev-Studio')
+  const [fileTree, setFileTree] = useState<FileNode[]>([])
+  const [openTabs, setOpenTabs] = useState<string[]>([])
+  const [activeFilePath, setActiveFilePath] = useState<string | null>(null)
+  const [fileContents, setFileContents] = useState<{ [path: string]: string }>({})
+  const [detectedUrl, setDetectedUrl] = useState<string | null>(null)
+  
+  // Right panel view: 'preview' or 'ai'
+  const [rightTab, setRightTab] = useState<'preview' | 'ai'>('ai')
+  const [showTerminal, setShowTerminal] = useState(true)
+  const [showLeftSidebar, setShowLeftSidebar] = useState(true)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [saveSuccess, setSaveSuccess] = useState(false)
+
+  // Git state
+  const [gitStatus, setGitStatus] = useState<{ branch: string; modified: number; files: string[] }>({
+    branch: 'main',
+    modified: 0,
+    files: []
+  })
+  const [isPushing, setIsPushing] = useState(false)
+
+  // Diff Review Modal state
+  const [diffModal, setDiffModal] = useState<{
+    isOpen: boolean
+    proposedContent: string
+  }>({ isOpen: false, proposedContent: '' })
+
+  const refreshFiles = async () => {
+    if (!projectPath || !window.electronAPI) return
+    const tree = await window.electronAPI.readDirectory(projectPath)
+    setFileTree(tree)
+    const status = await window.electronAPI.gitGetStatus(projectPath)
+    setGitStatus(status)
+  }
+
+  useEffect(() => {
+    refreshFiles()
+
+    const removeUrlListener = window.electronAPI?.onLocalUrlDetected((url) => {
+      setDetectedUrl(url)
+    })
+
+    return () => {
+      removeUrlListener?.()
+    }
+  }, [projectPath])
+
+  const handleOpenFolder = async () => {
+    if (!window.electronAPI) return
+    const path = await window.electronAPI.openFolderDialog()
+    if (path) {
+      setProjectPath(path)
+      setOpenTabs([])
+      setActiveFilePath(null)
+    }
+  }
+
+  const handleSelectFile = async (path: string) => {
+    if (!openTabs.includes(path)) {
+      setOpenTabs((prev) => [...prev, path])
+    }
+    setActiveFilePath(path)
+
+    if (fileContents[path] === undefined && window.electronAPI) {
+      const content = await window.electronAPI.readFile(path)
+      setFileContents((prev) => ({ ...prev, [path]: content }))
+    }
+  }
+
+  const handleCloseTab = (path: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    const remaining = openTabs.filter((t) => t !== path)
+    setOpenTabs(remaining)
+    if (activeFilePath === path) {
+      setActiveFilePath(remaining.length > 0 ? remaining[remaining.length - 1] : null)
+    }
+  }
+
+  const handleSaveActiveFile = async () => {
+    if (!activeFilePath || !window.electronAPI) return
+    const content = fileContents[activeFilePath] || ''
+    await window.electronAPI.writeFile(activeFilePath, content)
+    setSaveSuccess(true)
+    setTimeout(() => setSaveSuccess(false), 2000)
+    refreshFiles()
+  }
+
+  const handleCreateFile = async (parentPath: string) => {
+    const filename = prompt('Enter new file name:')
+    if (!filename || !window.electronAPI) return
+    const newFilePath = `${parentPath}/${filename}`
+    await window.electronAPI.createFile(newFilePath)
+    await refreshFiles()
+    handleSelectFile(newFilePath)
+  }
+
+  const handleDeleteFile = async (targetPath: string) => {
+    if (!window.electronAPI || !confirm(`Delete ${targetPath.split('/').pop()}?`)) return
+    await window.electronAPI.deleteItem(targetPath)
+    setOpenTabs((prev) => prev.filter((t) => t !== targetPath))
+    if (activeFilePath === targetPath) setActiveFilePath(null)
+    refreshFiles()
+  }
+
+  const handleGitPush = async () => {
+    if (!projectPath || !window.electronAPI || isPushing) return
+    setIsPushing(true)
+    const commitMsg = await window.electronAPI.gitGenerateCommitMessage(projectPath)
+    await window.electronAPI.gitCommit(projectPath, commitMsg)
+    const pushResult = await window.electronAPI.gitPush(projectPath)
+    setIsPushing(false)
+    alert(pushResult.output)
+    refreshFiles()
+  }
+
+  return (
+    <div className="flex flex-col h-screen w-screen bg-[#090a0f] text-gray-200 overflow-hidden font-sans">
+      {/* Top Window Titlebar & Git Quickbar */}
+      <div className="h-9 bg-[#0e1117] border-b border-[#1e2430] flex items-center justify-between px-3 select-none">
+        {/* Left window actions */}
+        <div className="flex items-center space-x-3">
+          <div className="flex space-x-1.5 ml-14">
+            <button
+              onClick={() => setShowLeftSidebar(!showLeftSidebar)}
+              className="p-1 hover:bg-[#1e2430] text-gray-400 hover:text-white rounded"
+              title="Toggle Sidebar (Cmd+B)"
+            >
+              {showLeftSidebar ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeft className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              onClick={() => setShowTerminal(!showTerminal)}
+              className="p-1 hover:bg-[#1e2430] text-gray-400 hover:text-white rounded"
+              title="Toggle Terminal (Cmd+J)"
+            >
+              <TerminalIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex items-center space-x-1 text-xs text-gray-400">
+            <span className="font-semibold text-gray-200">OmniDev Studio</span>
+            <span className="text-gray-600">/</span>
+            <span className="truncate max-w-[200px]">{projectPath ? projectPath.split('/').pop() : 'No Project'}</span>
+          </div>
+        </div>
+
+        {/* Center Git Actions */}
+        <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-1 px-2 py-0.5 bg-[#161a23] border border-[#1e2430] rounded text-xs text-gray-300">
+            <GitBranch className="w-3 h-3 text-indigo-400" />
+            <span>{gitStatus.branch}</span>
+            {gitStatus.modified > 0 && (
+              <span className="ml-1 px-1 bg-amber-500/20 text-amber-300 rounded text-[10px]">
+                {gitStatus.modified} modified
+              </span>
+            )}
+          </div>
+
+          <button
+            onClick={handleGitPush}
+            disabled={isPushing}
+            className="flex items-center space-x-1 px-2.5 py-0.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded text-xs font-medium"
+            title="Auto-Commit & Push to GitHub"
+          >
+            <UploadCloud className="w-3 h-3" />
+            <span>{isPushing ? 'Pushing...' : 'Push GitHub'}</span>
+          </button>
+        </div>
+
+        {/* Right Settings */}
+        <div className="flex items-center space-x-1">
+          <button
+            onClick={() => setIsSettingsOpen(true)}
+            className="p-1.5 text-gray-400 hover:text-white hover:bg-[#1e2430] rounded"
+            title="Settings (BYOK API Keys)"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Main 4-Pane Workspace Layout */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left Sidebar: File Tree */}
+        {showLeftSidebar && (
+          <div className="w-60 bg-[#0e1117] border-r border-[#1e2430] flex flex-col shrink-0">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-[#1e2430] text-xs font-semibold text-gray-300">
+              <span className="uppercase tracking-wider text-[10px] text-gray-500">Explorer</span>
+              <div className="flex space-x-1">
+                <button
+                  onClick={handleOpenFolder}
+                  title="Open Local Folder"
+                  className="p-1 hover:bg-[#1e2430] rounded text-gray-400 hover:text-white"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                </button>
+                {projectPath && (
+                  <button
+                    onClick={() => handleCreateFile(projectPath)}
+                    title="New File"
+                    className="p-1 hover:bg-[#1e2430] rounded text-gray-400 hover:text-white"
+                  >
+                    <FilePlus className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-1.5">
+              <FileTree
+                files={fileTree}
+                activeFilePath={activeFilePath}
+                onSelectFile={handleSelectFile}
+                onCreateFile={handleCreateFile}
+                onDeleteFile={handleDeleteFile}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Center: Monaco Editor & Terminal */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Editor Tab Bar */}
+          <div className="h-8 bg-[#090a0f] border-b border-[#1e2430] flex items-center justify-between px-2 overflow-x-auto">
+            <div className="flex items-center space-x-1">
+              {openTabs.map((tabPath) => (
+                <div
+                  key={tabPath}
+                  onClick={() => setActiveFilePath(tabPath)}
+                  className={`flex items-center space-x-1.5 px-3 py-1 text-xs cursor-pointer border-t-2 rounded-t ${
+                    activeFilePath === tabPath
+                      ? 'bg-[#121620] border-indigo-500 text-indigo-300 font-medium'
+                      : 'border-transparent text-gray-400 hover:text-gray-200 hover:bg-[#121620]'
+                  }`}
+                >
+                  <span>{tabPath.split('/').pop()}</span>
+                  <button
+                    onClick={(e) => handleCloseTab(tabPath, e)}
+                    className="hover:text-red-400 p-0.5"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {activeFilePath && (
+              <button
+                onClick={handleSaveActiveFile}
+                className="flex items-center space-x-1 px-2.5 py-0.5 bg-[#161a23] hover:bg-[#1e2430] text-gray-300 rounded text-xs"
+                title="Save File (Cmd+S)"
+              >
+                {saveSuccess ? (
+                  <>
+                    <Check className="w-3 h-3 text-emerald-400" />
+                    <span className="text-emerald-400">Saved</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3 h-3" />
+                    <span>Save</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          {/* Monaco Editor Pane */}
+          <div className="flex-1 w-full bg-[#090a0f] overflow-hidden">
+            {activeFilePath ? (
+              <Editor
+                height="100%"
+                path={activeFilePath}
+                value={fileContents[activeFilePath] || ''}
+                onChange={(value) => {
+                  setFileContents((prev) => ({ ...prev, [activeFilePath]: value || '' }))
+                }}
+                theme="vs-dark"
+                options={{
+                  fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+                  fontSize: 13,
+                  automaticLayout: true,
+                  minimap: { enabled: true },
+                  scrollBeyondLastLine: false,
+                  padding: { top: 10 }
+                }}
+              />
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center text-gray-500 space-y-2">
+                <Layers className="w-8 h-8 text-gray-600" />
+                <p className="text-xs">Select or create a file to start editing</p>
+              </div>
+            )}
+          </div>
+
+          {/* Bottom macOS Terminal */}
+          {showTerminal && (
+            <div className="h-56">
+              <TerminalPane />
+            </div>
+          )}
+        </div>
+
+        {/* Right Panel: Dual Mode (Live Preview or AI Chat) */}
+        <div className="w-[440px] bg-[#090a0f] border-l border-[#1e2430] flex flex-col shrink-0">
+          {/* Right Mode Toggle */}
+          <div className="h-8 bg-[#0e1117] border-b border-[#1e2430] flex items-center justify-around px-2">
+            <button
+              onClick={() => setRightTab('ai')}
+              className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
+                rightTab === 'ai'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-gray-400 hover:text-white hover:bg-[#161a23]'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>AI Chat & Diff</span>
+            </button>
+            <button
+              onClick={() => setRightTab('preview')}
+              className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
+                rightTab === 'preview'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-gray-400 hover:text-white hover:bg-[#161a23]'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Live Preview</span>
+            </button>
+          </div>
+
+          {/* Right Content */}
+          <div className="flex-1 overflow-hidden">
+            {rightTab === 'ai' ? (
+              <ChatSidebar
+                activeFilePath={activeFilePath}
+                activeFileContent={activeFilePath ? fileContents[activeFilePath] || '' : ''}
+                projectPath={projectPath}
+                onApplyCodeToFile={(code) => {
+                  if (activeFilePath) {
+                    setFileContents((prev) => ({ ...prev, [activeFilePath]: code }))
+                  }
+                }}
+                onOpenDiffReview={(proposed) => {
+                  setDiffModal({ isOpen: true, proposedContent: proposed })
+                }}
+              />
+            ) : (
+              <LivePreview detectedUrl={detectedUrl} />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Modals */}
+      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+
+      {activeFilePath && (
+        <DiffReviewModal
+          isOpen={diffModal.isOpen}
+          filePath={activeFilePath}
+          originalContent={fileContents[activeFilePath] || ''}
+          modifiedContent={diffModal.proposedContent}
+          onAccept={async () => {
+            if (activeFilePath && window.electronAPI) {
+              setFileContents((prev) => ({ ...prev, [activeFilePath]: diffModal.proposedContent }))
+              await window.electronAPI.writeFile(activeFilePath, diffModal.proposedContent)
+              setDiffModal({ isOpen: false, proposedContent: '' })
+              refreshFiles()
+            }
+          }}
+          onReject={() => setDiffModal({ isOpen: false, proposedContent: '' })}
+        />
+      )}
+    </div>
+  )
+}
