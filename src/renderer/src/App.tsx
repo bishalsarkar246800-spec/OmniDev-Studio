@@ -27,7 +27,7 @@ import { WebAIPane } from './components/WebAIPane'
 import { SettingsModal } from './components/SettingsModal'
 import { DiffReviewModal } from './components/DiffReviewModal'
 import { NewItemModal } from './components/NewItemModal'
-import { POPULAR_THEMES, applyMonacoTheme } from './services/themes'
+import { POPULAR_THEMES, registerAllThemes, applyMonacoTheme } from './services/themes'
 
 export default function App() {
   const [projectPath, setProjectPath] = useState<string | null>('/Users/apple/Documents/CSE PROJECT/OmniDev-Studio')
@@ -39,10 +39,13 @@ export default function App() {
   
   // Theme state (persisted to localStorage)
   const [selectedTheme, setSelectedTheme] = useState<string>(() => {
-    return localStorage.getItem('omnidev_theme') || 'vs-dark'
+    return localStorage.getItem('omnidev_theme') || 'dracula'
   })
   
   const monaco = useMonaco()
+
+  // Get active theme background color for editor canvas
+  const currentThemeConfig = POPULAR_THEMES.find((t) => t.id === selectedTheme) || POPULAR_THEMES[0]
 
   // Right panel view: 'web_ai' | 'chat' | 'preview'
   const [rightTab, setRightTab] = useState<'web_ai' | 'chat' | 'preview'>('web_ai')
@@ -96,9 +99,10 @@ export default function App() {
     }
   }, [projectPath])
 
-  // Apply Monaco Theme when monaco instance or theme changes
+  // Register and apply themes immediately on mount and on change
   useEffect(() => {
     if (monaco) {
+      registerAllThemes(monaco)
       applyMonacoTheme(monaco, selectedTheme)
       localStorage.setItem('omnidev_theme', selectedTheme)
     }
@@ -224,7 +228,13 @@ export default function App() {
             <Palette className="w-3.5 h-3.5 text-indigo-400" />
             <select
               value={selectedTheme}
-              onChange={(e) => setSelectedTheme(e.target.value)}
+              onChange={(e) => {
+                const nextTheme = e.target.value
+                setSelectedTheme(nextTheme)
+                if (monaco) {
+                  applyMonacoTheme(monaco, nextTheme)
+                }
+              }}
               className="bg-transparent text-gray-200 text-xs outline-none cursor-pointer"
               title="Change Editor Theme"
             >
@@ -367,7 +377,10 @@ export default function App() {
           </div>
 
           {/* Monaco Editor Pane */}
-          <div className="flex-1 w-full bg-[#090a0f] overflow-hidden">
+          <div
+            className="flex-1 w-full overflow-hidden transition-colors duration-200"
+            style={{ backgroundColor: currentThemeConfig.bgColor }}
+          >
             {activeFilePath ? (
               <Editor
                 height="100%"
@@ -377,6 +390,10 @@ export default function App() {
                   setFileContents((prev) => ({ ...prev, [activeFilePath]: value || '' }))
                 }}
                 theme={selectedTheme}
+                beforeMount={(m) => {
+                  registerAllThemes(m)
+                  applyMonacoTheme(m, selectedTheme)
+                }}
                 options={{
                   fontFamily: 'Menlo, Monaco, "Courier New", monospace',
                   fontSize: 13,
@@ -387,9 +404,15 @@ export default function App() {
                 }}
               />
             ) : (
-              <div className="h-full flex flex-col items-center justify-center text-gray-500 space-y-2">
-                <Layers className="w-8 h-8 text-gray-600" />
-                <p className="text-xs">Select or create a file to start editing</p>
+              <div
+                className="h-full flex flex-col items-center justify-center space-y-2 select-none"
+                style={{ backgroundColor: currentThemeConfig.bgColor }}
+              >
+                <Layers className="w-8 h-8 text-gray-500/70" />
+                <p className="text-xs text-gray-400">Select or create a file in Explorer to start coding</p>
+                <span className="text-[11px] px-2 py-0.5 rounded bg-black/30 text-gray-300 border border-white/10">
+                  Active Theme: {currentThemeConfig.name}
+                </span>
               </div>
             )}
           </div>
