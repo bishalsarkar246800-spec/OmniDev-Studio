@@ -17,11 +17,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
 
   useEffect(() => {
     if (isOpen && window.electronAPI) {
+      const api = window.electronAPI
       const load = async () => {
-        const gemini = await window.electronAPI.getApiKey('gemini')
-        const openai = await window.electronAPI.getApiKey('openai')
-        const deepseek = await window.electronAPI.getApiKey('deepseek')
-        const claude = await window.electronAPI.getApiKey('claude')
+        const gemini = await api.getApiKey('gemini')
+        const openai = await api.getApiKey('openai')
+        const deepseek = await api.getApiKey('deepseek')
+        const claude = await api.getApiKey('claude')
         setKeys({ gemini, openai, deepseek, claude })
       }
       load()
