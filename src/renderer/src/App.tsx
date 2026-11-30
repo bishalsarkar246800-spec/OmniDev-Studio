@@ -3,24 +3,26 @@ import Editor, { useMonaco } from '@monaco-editor/react'
 import {
   Files,
   Search,
-  GitFork,
   Bug,
-  LayoutGrid,
+  Blocks,
+  Container,
+  GitBranch,
   Settings,
-  ChevronRight,
-  ChevronDown,
-  X,
-  Play,
-  RotateCw,
-  Terminal as TerminalIcon,
-  Maximize2,
-  Trash2,
+  FolderOpen,
+  UploadCloud,
   FilePlus,
   FolderPlus,
+  Layers,
+  Sparkles,
+  Terminal as TerminalIcon,
+  Eye,
+  PanelLeftClose,
+  PanelLeft,
+  X,
+  Save,
+  Check,
   Palette,
-  Globe,
-  Radio,
-  CheckCheck
+  Globe
 } from 'lucide-react'
 import { FileTree, FileNode } from './components/FileTree'
 import { TerminalPane } from './components/TerminalPane'
@@ -40,24 +42,25 @@ export default function App() {
   const [fileContents, setFileContents] = useState<{ [path: string]: string }>({})
   const [detectedUrl, setDetectedUrl] = useState<string | null>(null)
   
-  // Theme state: defaults to user's favorite JellyFish
+  // Theme state: defaults to JellyFish (persisted to localStorage)
   const [selectedTheme, setSelectedTheme] = useState<string>(() => {
     return localStorage.getItem('omnidev_theme') || 'jellyfish'
   })
   
   const monaco = useMonaco()
-
-  // Full Chrome Theme Tokens
   const theme = POPULAR_THEMES.find((t) => t.id === selectedTheme) || POPULAR_THEMES[0]
 
-  // Activity Bar Navigation: 'files' | 'search' | 'git' | 'web_ai' | 'preview'
-  const [activeSidebarNav, setActiveSidebarNav] = useState<'files' | 'search' | 'git' | 'web_ai' | 'preview'>('files')
-  const [showSidebar, setShowSidebar] = useState(true)
-  const [showTerminal, setShowTerminal] = useState(true)
-  const [terminalTab, setTerminalTab] = useState<'terminal' | 'problems' | 'output' | 'ports'>('terminal')
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  // Left Activity Bar active tab: 'files' | 'search' | 'git' | 'docker' | 'extensions'
+  const [activeActivity, setActiveActivity] = useState<string>('files')
+  const [showLeftSidebar, setShowLeftSidebar] = useState(true)
 
-  // New Item Modal
+  // Right panel view: 'web_ai' | 'chat' | 'preview'
+  const [rightTab, setRightTab] = useState<'web_ai' | 'chat' | 'preview'>('web_ai')
+  const [showTerminal, setShowTerminal] = useState(true)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [saveSuccess, setSaveSuccess] = useState(false)
+
+  // New Item (File/Folder) Modal State
   const [newItemModal, setNewItemModal] = useState<{
     isOpen: boolean
     parentPath: string | null
@@ -102,7 +105,7 @@ export default function App() {
     }
   }, [projectPath])
 
-  // Apply Monaco Theme and Sync Colors
+  // Apply Monaco Theme
   useEffect(() => {
     if (monaco) {
       registerAllThemes(monaco)
@@ -146,6 +149,8 @@ export default function App() {
     if (!activeFilePath || !window.electronAPI) return
     const content = fileContents[activeFilePath] || ''
     await window.electronAPI.writeFile(activeFilePath, content)
+    setSaveSuccess(true)
+    setTimeout(() => setSaveSuccess(false), 2000)
     refreshFiles()
   }
 
@@ -194,53 +199,46 @@ export default function App() {
 
   return (
     <div
-      className="flex flex-col h-screen w-screen overflow-hidden font-sans select-none text-[#cccccc]"
+      className="flex flex-col h-screen w-screen overflow-hidden font-sans select-none text-gray-200"
       style={{ backgroundColor: theme.editorBg }}
     >
-      {/* 1. VS CODE TITLE BAR */}
+      {/* 1. TOP HEADER TITLEBAR */}
       <div
-        className="h-[35px] flex items-center justify-between px-3 border-b text-xs shrink-0 select-none z-10"
-        style={{
-          backgroundColor: theme.titleBarBg,
-          borderColor: theme.borderColor,
-          color: '#cccccc'
-        }}
+        className="h-9 border-b flex items-center justify-between px-3 select-none shrink-0"
+        style={{ backgroundColor: theme.titleBarBg, borderColor: theme.borderColor }}
       >
-        {/* macOS traffic light spacing & Center Title Search Bar */}
-        <div className="flex items-center space-x-4">
-          <div className="w-14" /> {/* Traffic lights offset */}
-          <div className="flex items-center space-x-1.5 text-gray-400">
-            <span className="font-semibold text-gray-200">OmniDev Studio</span>
-            <span>—</span>
-            <span className="truncate max-w-[280px]">
-              {activeFilePath ? activeFilePath.replace('/Users/apple/', '~/') : projectPath?.replace('/Users/apple/', '~/')}
-            </span>
-          </div>
-        </div>
-
-        {/* Global Search Bar (VS Code Style) */}
-        <div className="flex-1 max-w-md mx-4">
-          <div
-            className="flex items-center justify-center space-x-2 py-1 px-4 rounded-md border text-xs cursor-pointer hover:border-gray-500 transition-colors"
-            style={{
-              backgroundColor: theme.editorBg,
-              borderColor: theme.borderColor
-            }}
-          >
-            <Search className="w-3.5 h-3.5 text-gray-400" />
-            <span className="text-gray-400">OmniDev Studio (Search files, commands...)</span>
-          </div>
-        </div>
-
-        {/* Right Quick Controls & Theme Selector */}
+        {/* Left window actions */}
         <div className="flex items-center space-x-3">
+          <div className="flex space-x-1.5 ml-14">
+            <button
+              onClick={() => setShowLeftSidebar(!showLeftSidebar)}
+              className="p-1 hover:bg-white/10 text-gray-400 hover:text-white rounded"
+              title="Toggle Sidebar (Cmd+B)"
+            >
+              {showLeftSidebar ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeft className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              onClick={() => setShowTerminal(!showTerminal)}
+              className="p-1 hover:bg-white/10 text-gray-400 hover:text-white rounded"
+              title="Toggle Terminal (Cmd+J)"
+            >
+              <TerminalIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex items-center space-x-1 text-xs text-gray-400">
+            <span className="font-semibold text-gray-200">OmniDev Studio</span>
+            <span className="text-gray-600">/</span>
+            <span className="truncate max-w-[180px]">{projectPath ? projectPath.split('/').pop() : 'No Project'}</span>
+          </div>
+        </div>
+
+        {/* Center: Theme Selector & Git Actions */}
+        <div className="flex items-center space-x-2">
           {/* Theme Dropdown */}
           <div
-            className="flex items-center space-x-1.5 px-2 py-0.5 rounded border text-xs"
-            style={{
-              backgroundColor: theme.sideBarBg,
-              borderColor: theme.borderColor
-            }}
+            className="flex items-center space-x-1 border rounded px-2 py-0.5 text-xs text-gray-300"
+            style={{ backgroundColor: theme.sideBarBg, borderColor: theme.borderColor }}
           >
             <Palette className="w-3.5 h-3.5" style={{ color: theme.accentColor }} />
             <select
@@ -252,7 +250,8 @@ export default function App() {
                   applyMonacoTheme(monaco, nextTheme)
                 }
               }}
-              className="bg-transparent text-xs text-gray-200 outline-none cursor-pointer"
+              className="bg-transparent text-gray-200 text-xs outline-none cursor-pointer"
+              title="Change Editor Theme"
             >
               {POPULAR_THEMES.map((t) => (
                 <option key={t.id} value={t.id} className="bg-[#121620] text-gray-200">
@@ -262,44 +261,68 @@ export default function App() {
             </select>
           </div>
 
+          {/* Git Branch Badge */}
+          <div
+            className="flex items-center space-x-1 px-2 py-0.5 border rounded text-xs text-gray-300"
+            style={{ backgroundColor: theme.sideBarBg, borderColor: theme.borderColor }}
+          >
+            <GitBranch className="w-3 h-3" style={{ color: theme.accentColor }} />
+            <span>{gitStatus.branch}</span>
+            {gitStatus.modified > 0 && (
+              <span className="ml-1 px-1 bg-amber-500/20 text-amber-300 rounded text-[10px]">
+                {gitStatus.modified} modified
+              </span>
+            )}
+          </div>
+
+          {/* Git Push Button */}
+          <button
+            onClick={handleGitPush}
+            disabled={isPushing}
+            className="flex items-center space-x-1 px-2.5 py-0.5 text-white rounded text-xs font-medium shadow"
+            style={{ backgroundColor: theme.accentColor }}
+            title="Auto-Commit & Push to GitHub"
+          >
+            <UploadCloud className="w-3 h-3" />
+            <span>{isPushing ? 'Pushing...' : 'Push GitHub'}</span>
+          </button>
+        </div>
+
+        {/* Right Settings */}
+        <div className="flex items-center space-x-1">
           <button
             onClick={() => setIsSettingsOpen(true)}
-            className="p-1 hover:text-white rounded"
+            className="p-1.5 text-gray-400 hover:text-white hover:bg-white/10 rounded"
             title="Settings (BYOK API Keys)"
           >
-            <Settings className="w-4 h-4 text-gray-400 hover:text-white" />
+            <Settings className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* 2. MAIN HORIZONTAL BODY (ACTIVITY BAR + SIDEBAR + WORKSPACE) */}
+      {/* 2. MAIN WORKSPACE (VS CODE ACTIVITY STRIP + SIDEBAR + EDITOR/TERMINAL + RIGHT DUAL PANE) */}
       <div className="flex-1 flex overflow-hidden">
-        {/* A. VS CODE ACTIVITY BAR (FAR LEFT) */}
+        {/* VS CODE ACTIVITY BAR STRIP (The iconic vertical bar user requested) */}
         <div
-          className="w-[48px] flex flex-col justify-between items-center py-2 border-r shrink-0 z-20"
-          style={{
-            backgroundColor: theme.activityBarBg,
-            borderColor: theme.borderColor
-          }}
+          className="w-12 border-r flex flex-col justify-between items-center py-2 shrink-0 select-none"
+          style={{ backgroundColor: theme.activityBarBg, borderColor: theme.borderColor }}
         >
           {/* Top Activity Icons */}
-          <div className="flex flex-col space-y-4">
+          <div className="flex flex-col space-y-3">
             <button
               onClick={() => {
-                if (activeSidebarNav === 'files') setShowSidebar(!showSidebar)
+                if (activeActivity === 'files') setShowLeftSidebar(!showLeftSidebar)
                 else {
-                  setActiveSidebarNav('files')
-                  setShowSidebar(true)
+                  setActiveActivity('files')
+                  setShowLeftSidebar(true)
                 }
               }}
-              title="Explorer (Cmd+Shift+E)"
+              title="Explorer"
               className={`p-2 rounded relative ${
-                activeSidebarNav === 'files' && showSidebar
-                  ? 'text-white'
-                  : 'text-gray-400 hover:text-white'
+                activeActivity === 'files' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
               }`}
             >
-              {activeSidebarNav === 'files' && showSidebar && (
+              {activeActivity === 'files' && showLeftSidebar && (
                 <span
                   className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
                   style={{ backgroundColor: theme.accentColor }}
@@ -310,26 +333,112 @@ export default function App() {
 
             <button
               onClick={() => {
-                if (activeSidebarNav === 'git') setShowSidebar(!showSidebar)
+                if (activeActivity === 'search') setShowLeftSidebar(!showLeftSidebar)
                 else {
-                  setActiveSidebarNav('git')
-                  setShowSidebar(true)
+                  setActiveActivity('search')
+                  setShowLeftSidebar(true)
                 }
               }}
-              title="Source Control"
+              title="Search"
               className={`p-2 rounded relative ${
-                activeSidebarNav === 'git' && showSidebar
-                  ? 'text-white'
-                  : 'text-gray-400 hover:text-white'
+                activeActivity === 'search' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
               }`}
             >
-              {activeSidebarNav === 'git' && showSidebar && (
+              {activeActivity === 'search' && showLeftSidebar && (
                 <span
                   className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
                   style={{ backgroundColor: theme.accentColor }}
                 />
               )}
-              <GitFork className="w-5 h-5" />
+              <Search className="w-5 h-5" />
+            </button>
+
+            <button
+              onClick={() => {
+                if (activeActivity === 'debug') setShowLeftSidebar(!showLeftSidebar)
+                else {
+                  setActiveActivity('debug')
+                  setShowLeftSidebar(true)
+                }
+              }}
+              title="Run and Debug"
+              className={`p-2 rounded relative ${
+                activeActivity === 'debug' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              {activeActivity === 'debug' && showLeftSidebar && (
+                <span
+                  className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
+                  style={{ backgroundColor: theme.accentColor }}
+                />
+              )}
+              <Bug className="w-5 h-5" />
+            </button>
+
+            <button
+              onClick={() => {
+                if (activeActivity === 'extensions') setShowLeftSidebar(!showLeftSidebar)
+                else {
+                  setActiveActivity('extensions')
+                  setShowLeftSidebar(true)
+                }
+              }}
+              title="Extensions"
+              className={`p-2 rounded relative ${
+                activeActivity === 'extensions' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              {activeActivity === 'extensions' && showLeftSidebar && (
+                <span
+                  className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
+                  style={{ backgroundColor: theme.accentColor }}
+                />
+              )}
+              <Blocks className="w-5 h-5" />
+            </button>
+
+            <button
+              onClick={() => {
+                if (activeActivity === 'docker') setShowLeftSidebar(!showLeftSidebar)
+                else {
+                  setActiveActivity('docker')
+                  setShowLeftSidebar(true)
+                }
+              }}
+              title="Containers / Docker"
+              className={`p-2 rounded relative ${
+                activeActivity === 'docker' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              {activeActivity === 'docker' && showLeftSidebar && (
+                <span
+                  className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
+                  style={{ backgroundColor: theme.accentColor }}
+                />
+              )}
+              <Container className="w-5 h-5" />
+            </button>
+
+            <button
+              onClick={() => {
+                if (activeActivity === 'git') setShowLeftSidebar(!showLeftSidebar)
+                else {
+                  setActiveActivity('git')
+                  setShowLeftSidebar(true)
+                }
+              }}
+              title="Source Control"
+              className={`p-2 rounded relative ${
+                activeActivity === 'git' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              {activeActivity === 'git' && showLeftSidebar && (
+                <span
+                  className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
+                  style={{ backgroundColor: theme.accentColor }}
+                />
+              )}
+              <GitBranch className="w-5 h-5" />
               {gitStatus.modified > 0 && (
                 <span
                   className="absolute top-1 right-1 px-1 rounded-full text-[9px] font-bold text-white"
@@ -339,109 +448,56 @@ export default function App() {
                 </span>
               )}
             </button>
-
-            <button
-              onClick={() => {
-                if (activeSidebarNav === 'web_ai') setShowSidebar(!showSidebar)
-                else {
-                  setActiveSidebarNav('web_ai')
-                  setShowSidebar(true)
-                }
-              }}
-              title="Web AI (Gemini, ChatGPT, Claude)"
-              className={`p-2 rounded relative ${
-                activeSidebarNav === 'web_ai' && showSidebar
-                  ? 'text-white'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              {activeSidebarNav === 'web_ai' && showSidebar && (
-                <span
-                  className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
-                  style={{ backgroundColor: theme.accentColor }}
-                />
-              )}
-              <Globe className="w-5 h-5 text-indigo-400" />
-            </button>
-
-            <button
-              onClick={() => {
-                if (activeSidebarNav === 'preview') setShowSidebar(!showSidebar)
-                else {
-                  setActiveSidebarNav('preview')
-                  setShowSidebar(true)
-                }
-              }}
-              title="Live Browser Preview"
-              className={`p-2 rounded relative ${
-                activeSidebarNav === 'preview' && showSidebar
-                  ? 'text-white'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              {activeSidebarNav === 'preview' && showSidebar && (
-                <span
-                  className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
-                  style={{ backgroundColor: theme.accentColor }}
-                />
-              )}
-              <Radio className="w-5 h-5 text-emerald-400" />
-            </button>
           </div>
 
           {/* Bottom Settings Icon */}
-          <div className="flex flex-col space-y-3">
-            <button
-              onClick={() => setIsSettingsOpen(true)}
-              title="Settings"
-              className="p-2 text-gray-400 hover:text-white"
-            >
-              <Settings className="w-5 h-5" />
-            </button>
-          </div>
+          <button
+            onClick={() => setIsSettingsOpen(true)}
+            title="Settings"
+            className="p-2 text-gray-400 hover:text-white"
+          >
+            <Settings className="w-5 h-5" />
+          </button>
         </div>
 
-        {/* B. VS CODE PRIMARY SIDEBAR */}
-        {showSidebar && (
+        {/* Left Sidebar Pane: File Tree or Tools */}
+        {showLeftSidebar && (
           <div
-            className="w-64 flex flex-col border-r shrink-0 select-none"
-            style={{
-              backgroundColor: theme.sideBarBg,
-              borderColor: theme.borderColor
-            }}
+            className="w-56 border-r flex flex-col shrink-0 select-none"
+            style={{ backgroundColor: theme.sideBarBg, borderColor: theme.borderColor }}
           >
-            {activeSidebarNav === 'files' && (
+            {activeActivity === 'files' && (
               <>
                 <div
-                  className="flex items-center justify-between px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-gray-400 border-b"
+                  className="flex items-center justify-between px-3 py-2 border-b text-xs font-semibold text-gray-300"
                   style={{ borderColor: theme.borderColor }}
                 >
-                  <span>Explorer</span>
+                  <span className="uppercase tracking-wider text-[10px] text-gray-400">Explorer</span>
                   <div className="flex items-center space-x-1">
                     {projectPath && (
                       <>
                         <button
                           onClick={() => handleTriggerNewItem(projectPath, 'file')}
                           title="New File"
-                          className="p-1 hover:text-white rounded"
+                          className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
                         >
-                          <FilePlus className="w-4 h-4" />
+                          <FilePlus className="w-3.5 h-3.5" style={{ color: theme.accentColor }} />
                         </button>
                         <button
                           onClick={() => handleTriggerNewItem(projectPath, 'folder')}
                           title="New Folder"
-                          className="p-1 hover:text-white rounded"
+                          className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
                         >
-                          <FolderPlus className="w-4 h-4" />
+                          <FolderPlus className="w-3.5 h-3.5 text-amber-400" />
                         </button>
                       </>
                     )}
                     <button
                       onClick={handleOpenFolder}
-                      title="Open Folder"
-                      className="p-1 hover:text-white rounded"
+                      title="Open Local Folder"
+                      className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
                     >
-                      <ChevronRight className="w-4 h-4" />
+                      <FolderOpen className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -458,8 +514,8 @@ export default function App() {
               </>
             )}
 
-            {activeSidebarNav === 'git' && (
-              <div className="p-3 flex flex-col space-y-3 text-xs">
+            {activeActivity === 'git' && (
+              <div className="p-3 text-xs space-y-3">
                 <span className="uppercase tracking-wider font-semibold text-gray-400">Source Control</span>
                 <div
                   className="p-2 rounded border"
@@ -471,83 +527,82 @@ export default function App() {
                 <button
                   onClick={handleGitPush}
                   disabled={isPushing}
-                  className="w-full py-1.5 rounded font-medium text-white shadow transition-all"
+                  className="w-full py-1.5 rounded font-medium text-white shadow"
                   style={{ backgroundColor: theme.accentColor }}
                 >
-                  {isPushing ? 'Pushing...' : 'Commit & Push to GitHub'}
+                  {isPushing ? 'Pushing...' : 'Commit & Push GitHub'}
                 </button>
               </div>
             )}
 
-            {activeSidebarNav === 'web_ai' && (
-              <div className="flex-1 h-full">
-                <WebAIPane />
-              </div>
-            )}
-
-            {activeSidebarNav === 'preview' && (
-              <div className="flex-1 h-full">
-                <LivePreview detectedUrl={detectedUrl} />
+            {['search', 'debug', 'extensions', 'docker'].includes(activeActivity) && (
+              <div className="p-3 text-xs text-gray-400 space-y-2">
+                <span className="uppercase tracking-wider font-semibold text-gray-300">{activeActivity}</span>
+                <p>Native macOS {activeActivity} panel active.</p>
               </div>
             )}
           </div>
         )}
 
-        {/* C. CENTER WORKSPACE (TABS + MONACO EDITOR + TERMINAL DOCK) */}
+        {/* Center: Monaco Editor & Terminal */}
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Tab Bar */}
+          {/* Editor Tab Bar */}
           <div
-            className="h-[35px] flex items-center justify-between border-b overflow-x-auto shrink-0 select-none"
-            style={{
-              backgroundColor: theme.tabsBg,
-              borderColor: theme.borderColor
-            }}
+            className="h-8 border-b flex items-center justify-between px-2 overflow-x-auto shrink-0"
+            style={{ backgroundColor: theme.tabsBg, borderColor: theme.borderColor }}
           >
-            <div className="flex items-center h-full">
+            <div className="flex items-center space-x-1">
               {openTabs.map((tabPath) => (
                 <div
                   key={tabPath}
                   onClick={() => setActiveFilePath(tabPath)}
-                  className={`flex items-center space-x-2 px-3.5 h-full text-xs cursor-pointer border-r ${
+                  className={`flex items-center space-x-1.5 px-3 py-1 text-xs cursor-pointer border-t-2 rounded-t ${
                     activeFilePath === tabPath
-                      ? 'text-white font-medium border-t-2'
-                      : 'text-gray-400 hover:text-gray-200'
+                      ? 'text-white font-medium'
+                      : 'border-transparent text-gray-400 hover:text-gray-200'
                   }`}
                   style={{
                     backgroundColor: activeFilePath === tabPath ? theme.editorBg : 'transparent',
-                    borderColor: theme.borderColor,
                     borderTopColor: activeFilePath === tabPath ? theme.accentColor : 'transparent'
                   }}
                 >
                   <span>{tabPath.split('/').pop()}</span>
                   <button
                     onClick={(e) => handleCloseTab(tabPath, e)}
-                    className="p-0.5 hover:text-red-400 rounded"
+                    className="hover:text-red-400 p-0.5"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3 h-3" />
                   </button>
                 </div>
               ))}
             </div>
+
+            {activeFilePath && (
+              <button
+                onClick={handleSaveActiveFile}
+                className="flex items-center space-x-1 px-2.5 py-0.5 bg-white/10 hover:bg-white/20 text-gray-300 rounded text-xs"
+                title="Save File (Cmd+S)"
+              >
+                {saveSuccess ? (
+                  <>
+                    <Check className="w-3 h-3 text-emerald-400" />
+                    <span className="text-emerald-400">Saved</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3 h-3" />
+                    <span>Save</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
-          {/* Breadcrumb Bar */}
-          {activeFilePath && (
-            <div
-              className="h-[22px] px-4 flex items-center text-[11px] text-gray-400 border-b space-x-1"
-              style={{
-                backgroundColor: theme.editorBg,
-                borderColor: theme.borderColor
-              }}
-            >
-              <span>{projectPath?.split('/').pop()}</span>
-              <span>›</span>
-              <span className="text-gray-200 font-medium">{activeFilePath.split('/').pop()}</span>
-            </div>
-          )}
-
-          {/* Editor Canvas */}
-          <div className="flex-1 w-full overflow-hidden" style={{ backgroundColor: theme.editorBg }}>
+          {/* Monaco Editor Pane */}
+          <div
+            className="flex-1 w-full overflow-hidden transition-colors duration-200"
+            style={{ backgroundColor: theme.editorBg }}
+          >
             {activeFilePath ? (
               <Editor
                 height="100%"
@@ -567,154 +622,111 @@ export default function App() {
                   automaticLayout: true,
                   minimap: { enabled: true },
                   scrollBeyondLastLine: false,
-                  lineNumbers: 'on',
-                  cursorBlinking: 'smooth',
-                  smoothScrolling: true,
-                  padding: { top: 12 }
+                  padding: { top: 10 }
                 }}
               />
             ) : (
-              /* VS Code Watermark Welcome Screen */
               <div
-                className="h-full flex flex-col items-center justify-center space-y-4 select-none"
+                className="h-full flex flex-col items-center justify-center space-y-2 select-none"
                 style={{ backgroundColor: theme.editorBg }}
               >
-                {/* VS Code Large Watermark Logo */}
-                <div className="opacity-15">
-                  <svg width="180" height="180" viewBox="0 0 100 100" fill="currentColor">
-                    <path d="M72.1 13.9L53.9 31.4 34.6 16.6c-2.3-1.8-5.6-1.3-7.4 1L12.5 35.8c-1.8 2.3-1.3 5.6 1 7.4l15.9 12.2L13.5 67.6c-2.3 1.8-2.8 5.1-1 7.4l14.7 18.2c1.8 2.3 5.1 2.8 7.4 1l19.3-14.8 18.2 17.5c2.1 2 5.5 1.7 7.4-.5l13.9-15.5c1.9-2.1 1.7-5.5-.4-7.4L78.6 60.1 94 48.3c2.3-1.8 2.8-5.1 1-7.4L81.1 25.4c-1.9-2.2-5.3-2.5-7.4-.5zM71.5 50.1l-18.4 14.1L36.3 51.2l16.8-13 18.4 11.9z" />
-                  </svg>
-                </div>
-
-                {/* Keyboard Shortcuts List */}
-                <div className="flex flex-col space-y-2 text-xs text-gray-400">
-                  <div className="flex items-center justify-between space-x-12">
-                    <span>Open File or Folder</span>
-                    <span className="font-mono text-gray-500">⌘ O</span>
-                  </div>
-                  <div className="flex items-center justify-between space-x-12">
-                    <span>Toggle Terminal</span>
-                    <span className="font-mono text-gray-500">⌘ J</span>
-                  </div>
-                  <div className="flex items-center justify-between space-x-12">
-                    <span>Toggle Sidebar</span>
-                    <span className="font-mono text-gray-500">⌘ B</span>
-                  </div>
-                  <div className="flex items-center justify-between space-x-12">
-                    <span>Save File</span>
-                    <span className="font-mono text-gray-500">⌘ S</span>
-                  </div>
-                </div>
+                <Layers className="w-8 h-8 text-gray-500/70" />
+                <p className="text-xs text-gray-400">Select or create a file in Explorer to start coding</p>
+                <span className="text-[11px] px-2 py-0.5 rounded bg-black/30 text-gray-300 border border-white/10">
+                  Theme: {theme.name}
+                </span>
               </div>
             )}
           </div>
 
-          {/* D. VS CODE BOTTOM PANEL (TERMINAL / PROBLEMS / OUTPUT) */}
+          {/* Bottom macOS Terminal */}
           {showTerminal && (
-            <div
-              className="h-64 flex flex-col border-t select-none"
-              style={{
-                backgroundColor: theme.terminalBg,
-                borderColor: theme.borderColor
-              }}
-            >
-              {/* Bottom Panel Header */}
-              <div
-                className="h-[30px] flex items-center justify-between px-3 border-b text-xs shrink-0"
-                style={{
-                  backgroundColor: theme.tabsBg,
-                  borderColor: theme.borderColor
-                }}
-              >
-                <div className="flex items-center space-x-4">
-                  <button
-                    onClick={() => setTerminalTab('problems')}
-                    className={`uppercase text-[11px] font-semibold tracking-wider ${
-                      terminalTab === 'problems' ? 'text-white border-b-2' : 'text-gray-400 hover:text-white'
-                    }`}
-                    style={{ borderBottomColor: theme.accentColor }}
-                  >
-                    Problems
-                  </button>
-                  <button
-                    onClick={() => setTerminalTab('output')}
-                    className={`uppercase text-[11px] font-semibold tracking-wider ${
-                      terminalTab === 'output' ? 'text-white border-b-2' : 'text-gray-400 hover:text-white'
-                    }`}
-                    style={{ borderBottomColor: theme.accentColor }}
-                  >
-                    Output
-                  </button>
-                  <button
-                    onClick={() => setTerminalTab('terminal')}
-                    className={`uppercase text-[11px] font-semibold tracking-wider ${
-                      terminalTab === 'terminal' ? 'text-white border-b-2' : 'text-gray-400 hover:text-white'
-                    }`}
-                    style={{ borderBottomColor: theme.accentColor }}
-                  >
-                    Terminal
-                  </button>
-                  <button
-                    onClick={() => setTerminalTab('ports')}
-                    className={`uppercase text-[11px] font-semibold tracking-wider ${
-                      terminalTab === 'ports' ? 'text-white border-b-2' : 'text-gray-400 hover:text-white'
-                    }`}
-                    style={{ borderBottomColor: theme.accentColor }}
-                  >
-                    Ports
-                  </button>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <button onClick={() => setShowTerminal(false)} className="hover:text-white">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Panel Content */}
-              <div className="flex-1 w-full overflow-hidden">
-                {terminalTab === 'terminal' ? (
-                  <TerminalPane />
-                ) : (
-                  <div className="p-4 text-xs text-gray-400">
-                    {terminalTab === 'problems' && 'No problems detected in workspace.'}
-                    {terminalTab === 'output' && 'Ready.'}
-                    {terminalTab === 'ports' && (detectedUrl ? `Active port: ${detectedUrl}` : 'No active forwarded ports.')}
-                  </div>
-                )}
-              </div>
+            <div className="h-56">
+              <TerminalPane />
             </div>
           )}
         </div>
-      </div>
 
-      {/* 3. VS CODE STATUS BAR (BOTTOM) */}
-      <div
-        className="h-[22px] flex items-center justify-between px-3 text-[11px] text-white select-none shrink-0"
-        style={{ backgroundColor: theme.statusBarBg }}
-      >
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-1 cursor-pointer">
-            <GitFork className="w-3 h-3" />
-            <span>{gitStatus.branch}</span>
-          </div>
-          <div className="flex items-center space-x-1">
-            <CheckCheck className="w-3 h-3" />
-            <span>0</span>
-          </div>
-        </div>
+        {/* Right Panel: Triple Mode (Web AI Free vs Custom Chat vs Live Preview) */}
+        <div
+          className="w-[480px] border-l flex flex-col shrink-0"
+          style={{ backgroundColor: theme.sideBarBg, borderColor: theme.borderColor }}
+        >
+          {/* Right Mode Toggle */}
+          <div
+            className="h-8 border-b flex items-center justify-around px-2"
+            style={{ backgroundColor: theme.titleBarBg, borderColor: theme.borderColor }}
+          >
+            <button
+              onClick={() => setRightTab('web_ai')}
+              className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
+                rightTab === 'web_ai'
+                  ? 'text-white shadow'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+              style={{ backgroundColor: rightTab === 'web_ai' ? theme.accentColor : 'transparent' }}
+              title="Use Free Gemini, ChatGPT, Claude in Web View (No API Key Required!)"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>Web AI (Free)</span>
+            </button>
 
-        <div className="flex items-center space-x-4">
-          <span>UTF-8</span>
-          <span>Spaces: 2</span>
-          <span>TypeScript React</span>
-          <span className="font-semibold">{theme.name}</span>
+            <button
+              onClick={() => setRightTab('chat')}
+              className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
+                rightTab === 'chat'
+                  ? 'text-white shadow'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+              style={{ backgroundColor: rightTab === 'chat' ? theme.accentColor : 'transparent' }}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>API Chat</span>
+            </button>
+
+            <button
+              onClick={() => setRightTab('preview')}
+              className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
+                rightTab === 'preview'
+                  ? 'text-white shadow'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+              style={{ backgroundColor: rightTab === 'preview' ? theme.accentColor : 'transparent' }}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Live Preview</span>
+            </button>
+          </div>
+
+          {/* Right Content */}
+          <div className="flex-1 overflow-hidden">
+            {rightTab === 'web_ai' ? (
+              <WebAIPane />
+            ) : rightTab === 'chat' ? (
+              <ChatSidebar
+                activeFilePath={activeFilePath}
+                activeFileContent={activeFilePath ? fileContents[activeFilePath] || '' : ''}
+                projectPath={projectPath}
+                onApplyCodeToFile={(code) => {
+                  if (activeFilePath) {
+                    setFileContents((prev) => ({ ...prev, [activeFilePath]: code }))
+                  }
+                }}
+                onOpenDiffReview={(proposed) => {
+                  setDiffModal({ isOpen: true, proposedContent: proposed })
+                }}
+              />
+            ) : (
+              <LivePreview detectedUrl={detectedUrl} />
+            )}
+          </div>
         </div>
       </div>
 
       {/* Modals */}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+
+      {/* In-App Modal for Creating Files / Folders */}
       <NewItemModal
         isOpen={newItemModal.isOpen}
         parentPath={newItemModal.parentPath}
@@ -722,6 +734,24 @@ export default function App() {
         onClose={() => setNewItemModal({ ...newItemModal, isOpen: false })}
         onCreate={handleConfirmCreateItem}
       />
+
+      {activeFilePath && (
+        <DiffReviewModal
+          isOpen={diffModal.isOpen}
+          filePath={activeFilePath}
+          originalContent={fileContents[activeFilePath] || ''}
+          modifiedContent={diffModal.proposedContent}
+          onAccept={async () => {
+            if (activeFilePath && window.electronAPI) {
+              setFileContents((prev) => ({ ...prev, [activeFilePath]: diffModal.proposedContent }))
+              await window.electronAPI.writeFile(activeFilePath, diffModal.proposedContent)
+              setDiffModal({ isOpen: false, proposedContent: '' })
+              refreshFiles()
+            }
+          }}
+          onReject={() => setDiffModal({ isOpen: false, proposedContent: '' })}
+        />
+      )}
     </div>
   )
 }
