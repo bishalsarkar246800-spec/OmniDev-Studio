@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
 import Editor, { useMonaco } from '@monaco-editor/react'
 import {
   FolderOpen,
@@ -15,12 +15,14 @@ import {
   X,
   Save,
   Check,
-  Palette
+  Palette,
+  Globe
 } from 'lucide-react'
 import { FileTree, FileNode } from './components/FileTree'
 import { TerminalPane } from './components/TerminalPane'
 import { LivePreview } from './components/LivePreview'
 import { ChatSidebar } from './components/ChatSidebar'
+import { WebAIPane } from './components/WebAIPane'
 import { SettingsModal } from './components/SettingsModal'
 import { DiffReviewModal } from './components/DiffReviewModal'
 import { POPULAR_THEMES, applyMonacoTheme } from './services/themes'
@@ -40,8 +42,8 @@ export default function App() {
   
   const monaco = useMonaco()
 
-  // Right panel view: 'preview' or 'ai'
-  const [rightTab, setRightTab] = useState<'preview' | 'ai'>('ai')
+  // Right panel view: 'web_ai' | 'chat' | 'preview'
+  const [rightTab, setRightTab] = useState<'web_ai' | 'chat' | 'preview'>('web_ai')
   const [showTerminal, setShowTerminal] = useState(true)
   const [showLeftSidebar, setShowLeftSidebar] = useState(true)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
@@ -363,21 +365,35 @@ export default function App() {
           )}
         </div>
 
-        {/* Right Panel: Dual Mode (Live Preview or AI Chat) */}
-        <div className="w-[440px] bg-[#090a0f] border-l border-[#1e2430] flex flex-col shrink-0">
+        {/* Right Panel: Triple Mode (Web AI Free vs Custom Chat vs Live Preview) */}
+        <div className="w-[500px] bg-[#090a0f] border-l border-[#1e2430] flex flex-col shrink-0">
           {/* Right Mode Toggle */}
           <div className="h-8 bg-[#0e1117] border-b border-[#1e2430] flex items-center justify-around px-2">
             <button
-              onClick={() => setRightTab('ai')}
+              onClick={() => setRightTab('web_ai')}
               className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
-                rightTab === 'ai'
+                rightTab === 'web_ai'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-gray-400 hover:text-white hover:bg-[#161a23]'
+              }`}
+              title="Use Free Gemini, ChatGPT, Claude in Web View (No API Key Required!)"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>Web AI (100% Free)</span>
+            </button>
+
+            <button
+              onClick={() => setRightTab('chat')}
+              className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
+                rightTab === 'chat'
                   ? 'bg-indigo-600 text-white'
                   : 'text-gray-400 hover:text-white hover:bg-[#161a23]'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>AI Chat & Diff</span>
+              <span>Native API Chat</span>
             </button>
+
             <button
               onClick={() => setRightTab('preview')}
               className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
@@ -393,7 +409,9 @@ export default function App() {
 
           {/* Right Content */}
           <div className="flex-1 overflow-hidden">
-            {rightTab === 'ai' ? (
+            {rightTab === 'web_ai' ? (
+              <WebAIPane />
+            ) : rightTab === 'chat' ? (
               <ChatSidebar
                 activeFilePath={activeFilePath}
                 activeFileContent={activeFilePath ? fileContents[activeFilePath] || '' : ''}
