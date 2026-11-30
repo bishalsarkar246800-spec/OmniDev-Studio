@@ -1,12 +1,11 @@
-import React, { useState, useEffect } from 'react'
-import Editor from '@monaco-editor/react'
+import React, { useState, useEffect, useRef } from 'react'
+import Editor, { useMonaco } from '@monaco-editor/react'
 import {
   FolderOpen,
   Settings,
   GitBranch,
   UploadCloud,
   FilePlus,
-  Play,
   Layers,
   Sparkles,
   Terminal as TerminalIcon,
@@ -15,7 +14,8 @@ import {
   PanelLeft,
   X,
   Save,
-  Check
+  Check,
+  Palette
 } from 'lucide-react'
 import { FileTree, FileNode } from './components/FileTree'
 import { TerminalPane } from './components/TerminalPane'
@@ -23,6 +23,7 @@ import { LivePreview } from './components/LivePreview'
 import { ChatSidebar } from './components/ChatSidebar'
 import { SettingsModal } from './components/SettingsModal'
 import { DiffReviewModal } from './components/DiffReviewModal'
+import { POPULAR_THEMES, applyMonacoTheme } from './services/themes'
 
 export default function App() {
   const [projectPath, setProjectPath] = useState<string | null>('/Users/apple/Documents/CSE PROJECT/OmniDev-Studio')
@@ -32,6 +33,13 @@ export default function App() {
   const [fileContents, setFileContents] = useState<{ [path: string]: string }>({})
   const [detectedUrl, setDetectedUrl] = useState<string | null>(null)
   
+  // Theme state (persisted to localStorage)
+  const [selectedTheme, setSelectedTheme] = useState<string>(() => {
+    return localStorage.getItem('omnidev_theme') || 'vs-dark'
+  })
+  
+  const monaco = useMonaco()
+
   // Right panel view: 'preview' or 'ai'
   const [rightTab, setRightTab] = useState<'preview' | 'ai'>('ai')
   const [showTerminal, setShowTerminal] = useState(true)
@@ -72,6 +80,14 @@ export default function App() {
       removeUrlListener?.()
     }
   }, [projectPath])
+
+  // Apply Monaco Theme when monaco instance or theme changes
+  useEffect(() => {
+    if (monaco) {
+      applyMonacoTheme(monaco, selectedTheme)
+      localStorage.setItem('omnidev_theme', selectedTheme)
+    }
+  }, [monaco, selectedTheme])
 
   const handleOpenFolder = async () => {
     if (!window.electronAPI) return
@@ -143,7 +159,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen w-screen bg-[#090a0f] text-gray-200 overflow-hidden font-sans">
-      {/* Top Window Titlebar & Git Quickbar */}
+      {/* Top Window Titlebar & Controls */}
       <div className="h-9 bg-[#0e1117] border-b border-[#1e2430] flex items-center justify-between px-3 select-none">
         {/* Left window actions */}
         <div className="flex items-center space-x-3">
@@ -167,12 +183,30 @@ export default function App() {
           <div className="flex items-center space-x-1 text-xs text-gray-400">
             <span className="font-semibold text-gray-200">OmniDev Studio</span>
             <span className="text-gray-600">/</span>
-            <span className="truncate max-w-[200px]">{projectPath ? projectPath.split('/').pop() : 'No Project'}</span>
+            <span className="truncate max-w-[180px]">{projectPath ? projectPath.split('/').pop() : 'No Project'}</span>
           </div>
         </div>
 
-        {/* Center Git Actions */}
+        {/* Center: Theme Selector & Git Actions */}
         <div className="flex items-center space-x-2">
+          {/* Theme Dropdown */}
+          <div className="flex items-center space-x-1 bg-[#161a23] border border-[#1e2430] rounded px-2 py-0.5 text-xs text-gray-300">
+            <Palette className="w-3.5 h-3.5 text-indigo-400" />
+            <select
+              value={selectedTheme}
+              onChange={(e) => setSelectedTheme(e.target.value)}
+              className="bg-transparent text-gray-200 text-xs outline-none cursor-pointer"
+              title="Change Editor Theme"
+            >
+              {POPULAR_THEMES.map((theme) => (
+                <option key={theme.id} value={theme.id} className="bg-[#0e1117] text-gray-200">
+                  {theme.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Git Branch Badge */}
           <div className="flex items-center space-x-1 px-2 py-0.5 bg-[#161a23] border border-[#1e2430] rounded text-xs text-gray-300">
             <GitBranch className="w-3 h-3 text-indigo-400" />
             <span>{gitStatus.branch}</span>
@@ -183,6 +217,7 @@ export default function App() {
             )}
           </div>
 
+          {/* Git Push Button */}
           <button
             onClick={handleGitPush}
             disabled={isPushing}
@@ -302,7 +337,7 @@ export default function App() {
                 onChange={(value) => {
                   setFileContents((prev) => ({ ...prev, [activeFilePath]: value || '' }))
                 }}
-                theme="vs-dark"
+                theme={selectedTheme}
                 options={{
                   fontFamily: 'Menlo, Monaco, "Courier New", monospace',
                   fontSize: 13,
