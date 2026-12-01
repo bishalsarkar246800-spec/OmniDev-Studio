@@ -1581,6 +1581,12 @@ ipcMain.handle('app:applyUpdateAndRestart', async () => {
   }
 
   if (process.platform === 'darwin') {
+    if (currentBundle.startsWith('/Volumes/')) {
+      return {
+        ok: false,
+        message: 'Drag OmniDev Studio to Applications first before applying an in-place update.'
+      }
+    }
     const helperPath = join(updaterState.tempDir, 'apply_omnidev_update.sh')
     const script = [
       '#!/bin/bash',
@@ -1595,6 +1601,8 @@ ipcMain.handle('app:applyUpdateAndRestart', async () => {
       'rm -rf "$OLD_APP"',
       'ditto "$NEW_APP" "$OLD_APP"',
       'xattr -cr "$OLD_APP" 2>/dev/null || true',
+      'codesign --deep --force --sign - "$OLD_APP" >/dev/null 2>&1 || true',
+      'touch "$OLD_APP" 2>/dev/null || true',
       'open -n "$OLD_APP"',
       'rm -rf "$TEMP_DIR"'
     ].join('\n')
