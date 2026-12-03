@@ -1444,6 +1444,7 @@ function fetchJsonOrHead(
       urlStr,
       {
         method,
+        family: 4,
         headers: {
           'User-Agent': 'OmniDev-Studio-App',
           Accept: 'application/vnd.github.v3+json'
@@ -1477,55 +1478,121 @@ function fetchJsonOrHead(
   })
 }
 
-function downloadTrustedFile(
+function downloadViaCurl(
   urlStr: string,
   destPath: string,
-  onProgress: (pct: number) => void,
-  redirectsLeft = 6
+  onProgress: (pct: number) => void
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!isTrustedUpdateUrl(urlStr)) {
       reject(new Error('Blocked untrusted update download origin.'))
       return
     }
-    const client = urlStr.startsWith('https:') ? https : http
-    const req = client.get(
-      urlStr,
-      { headers: { 'User-Agent': 'OmniDev-Studio-App' }, timeout: 30000 },
-      (res) => {
-        const status = res.statusCode || 0
-        const loc = res.headers.location
-        if (status >= 300 && status < 400 && loc && redirectsLeft > 0) {
-          res.resume()
-          const nextUrl = new URL(loc, urlStr).toString()
-          resolve(downloadTrustedFile(nextUrl, destPath, onProgress, redirectsLeft - 1))
-          return
-        }
-        if (status !== 200) {
-          res.resume()
-          reject(new Error(`Download failed with HTTP ${status}`))
-          return
-        }
-        const total = parseInt(String(res.headers['content-length'] || '0'), 10)
-        let downloaded = 0
-        const out = fs.createWriteStream(destPath)
-        res.on('data', (chunk: Buffer) => {
-          downloaded += chunk.length
-          const pct = total > 0 ? Math.min(99, Math.floor((downloaded * 100) / total)) : 50
-          onProgress(pct)
-        })
-        res.pipe(out)
-        out.on('finish', () => {
-          out.close(() => resolve())
-        })
-        out.on('error', (err) => reject(err))
+    const curl = spawn('/usr/bin/curl', [
+      '-fL',
+      '--ipv4',
+      '--retry', '3',
+      '--retry-delay', '1',
+      '--connect-timeout', '20',
+      '-#',
+      '-o', destPath,
+      urlStr
+    ])
+    let errTail = ''
+    curl.stderr.on('data', (chunk: Buffer) => {
+      const text = chunk.toString('utf8')
+      errTail = (errTail + text).slice(-400)
+      const matches = text.match(/(\d+(?:\.\d+)?)%/g)
+      if (matches && matches.length > 0) {
+        const last = parseFloat(matches[matches.length - 1])
+        if (!Number.isNaN(last)) onProgress(Math.min(99, Math.floor(last)))
       }
-    )
-    req.on('timeout', () => {
-      req.destroy(new Error('Download timed out'))
     })
-    req.on('error', reject)
+    curl.on('error', reject)
+    curl.on('close', (code) => {
+      if (code === 0 && fs.existsSync(destPath)) {
+        onProgress(100)
+        resolve()
+      } else {
+        reject(new Error(`curl download failed (exit ${code}): ${errTail.trim() || 'network error'}`))
+      }
+    })
   })
+}
+
+async function downloadTrustedFile(
+  urlStr: string,
+  destPath: string,
+  onProgress: (pct: number) => void,
+  redirectsLeft = 6
+): Promise<void> {
+  if (!isTrustedUpdateUrl(urlStr)) {
+    throw new Error('Blocked untrusted update download origin.')
+  }
+
+  // On macOS, native curl with --ipv4 + --retry avoids Node TLS/IPv6 ECONNRESET on GitHub CDN
+  if (process.platform === 'darwin' && fs.existsSync('/usr/bin/curl')) {
+    return downloadViaCurl(urlStr, destPath, onProgress)
+  }
+
+  const attemptNodeDownload = (targetUrl: string, left: number): Promise<void> =>
+    new Promise((resolve, reject) => {
+      if (!isTrustedUpdateUrl(targetUrl)) {
+        reject(new Error('Blocked untrusted update download origin.'))
+        return
+      }
+      const client = targetUrl.startsWith('https:') ? https : http
+      const req = client.get(
+        targetUrl,
+        { family: 4, headers: { 'User-Agent': 'OmniDev-Studio-App' }, timeout: 30000 },
+        (res) => {
+          const status = res.statusCode || 0
+          const loc = res.headers.location
+          if (status >= 300 && status < 400 && loc && left > 0) {
+            res.resume()
+            const nextUrl = new URL(loc, targetUrl).toString()
+            resolve(attemptNodeDownload(nextUrl, left - 1))
+            return
+          }
+          if (status !== 200) {
+            res.resume()
+            reject(new Error(`Download failed with HTTP ${status}`))
+            return
+          }
+          const total = parseInt(String(res.headers['content-length'] || '0'), 10)
+          let downloaded = 0
+          const out = fs.createWriteStream(destPath)
+          res.on('data', (chunk: Buffer) => {
+            downloaded += chunk.length
+            const pct = total > 0 ? Math.min(99, Math.floor((downloaded * 100) / total)) : 50
+            onProgress(pct)
+          })
+          res.pipe(out)
+          out.on('finish', () => {
+            out.close(() => resolve())
+          })
+          out.on('error', (err) => reject(err))
+        }
+      )
+      req.on('timeout', () => {
+        req.destroy(new Error('Download timed out'))
+      })
+      req.on('error', reject)
+    })
+
+  let lastErr: any = null
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await attemptNodeDownload(urlStr, redirectsLeft)
+      return
+    } catch (err: any) {
+      lastErr = err
+      if (attempt < 3) {
+        await new Promise((r) => setTimeout(r, attempt * 1000))
+      }
+    }
+  }
+  throw lastErr || new Error('Download failed')
 }
 
 function validateZipSafe(archivePath: string): void {
