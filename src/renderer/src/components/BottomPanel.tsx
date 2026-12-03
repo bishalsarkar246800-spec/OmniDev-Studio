@@ -1,5 +1,5 @@
 import React from 'react'
-import { AlertCircle, AlertTriangle, Trash2, ExternalLink, X, Radio } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Trash2, ExternalLink, X, Radio, ChevronUp, ChevronDown } from 'lucide-react'
 import { TerminalPane } from './TerminalPane'
 
 export interface DiagnosticItem {
@@ -23,6 +23,8 @@ interface BottomPanelProps {
   activeTab: BottomPanelTab
   onSelectTab: (tab: BottomPanelTab) => void
   onClose: () => void
+  isMaximized?: boolean
+  onToggleMaximize?: () => void
   bgColor: string
   tabsBg: string
   borderColor: string
@@ -39,6 +41,8 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   activeTab,
   onSelectTab,
   onClose,
+  isMaximized = false,
+  onToggleMaximize,
   bgColor,
   tabsBg,
   borderColor,
@@ -106,15 +110,24 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
             <button
               onClick={onClearOutput}
               title="Clear Output"
-              className="p-1 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08]"
+              className="p-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08]"
             >
               <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {onToggleMaximize && (
+            <button
+              onClick={onToggleMaximize}
+              title={isMaximized ? 'Restore Panel Size' : 'Maximize Panel Size'}
+              className="p-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08]"
+            >
+              {isMaximized ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
             </button>
           )}
           <button
             onClick={onClose}
             title="Close Panel (⌘J)"
-            className="p-1 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08]"
+            className="p-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08]"
           >
             <X className="w-3.5 h-3.5" />
           </button>
