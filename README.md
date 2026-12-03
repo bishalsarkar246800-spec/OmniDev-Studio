@@ -21,8 +21,8 @@
 
 **OmniDev Studio** is a desktop developer workspace that unifies a Monaco code editor, integrated PTY terminals, a GitLens-style commit graph, live localhost preview, Docker controls, VS Code extension browsing, and embedded Web/API AI assistants inside a custom Obsidian Zinc interface.
 
-- **Obsidian Zinc UI & VS Code Themes:** Custom retro CRT macOS app icon paired with 15+ bundled themes (`Dracula`, `Tokyo Night`, `One Dark Pro`, `Monokai`, `Night Owl`, `Nord`, `Cobalt2`, `GitHub Dark/Light`, `Solarized`, `JellyFish`).
-- **Monaco Editor & Command Palette:** Multi-tab syntax-highlighted editing, quick file finder & command palette (`Cmd+K` / `Cmd+Shift+P`), and native macOS File/View/Terminal menu integration (`Cmd+N`, `Cmd+O`, `Cmd+,`).
+- **Obsidian Zinc & VS Code Dark Modern UI:** Authentic VS Code Dark Modern curved-edge workbench with movable Primary Side Bar (Left ↔ Right), Customize Layout menu, Zen Mode, and 15+ bundled themes (`Dracula`, `Tokyo Night`, `One Dark Pro`, `Monokai`, `Night Owl`, `Nord`, `Cobalt2`, `GitHub Dark/Light`, `Solarized`, `JellyFish`).
+- **Monaco Editor, Quick Open & Split Panes:** Multi-tab syntax-highlighted editing, Split Editor Right (`Cmd+\`), Editor Breadcrumbs, full VS Code Quick Open (`Cmd+P` with fuzzy search, `>` commands, `@` symbols, `:` go to line, `?` help), global Search & Replace (`Cmd+Shift+F`), and native macOS File/View/Terminal menu integration.
 - **GitLens-Style Commit Graph & Diff Review:** Interactive commit graph (`GitLensPanel`), branch status tracking, staged/unstaged changes, and side-by-side `DiffReviewModal`.
 - **Integrated PTY Terminal:** Multi-tab native `zsh` shells powered by `node-pty` and `@xterm/xterm` with responsive fit and clickable web links.
 - **Web AI & Multi-Provider API Chat:** Embedded Web AI pane alongside configurable API chat backed by OS Keychain (`safeStorage`) encrypted key storage.
