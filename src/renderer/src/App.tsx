@@ -34,7 +34,10 @@ import {
   Radio,
   RotateCw,
   ArrowDownToLine,
-  Columns2
+  Columns2,
+  LayoutGrid,
+  ArrowLeftRight,
+  Maximize2
 } from 'lucide-react'
 import { FileTree, FileNode } from './components/FileTree'
 import { BottomPanel, BottomPanelTab, DiagnosticItem, OutputLogEntry } from './components/BottomPanel'
@@ -103,6 +106,22 @@ export default function App() {
   // Left Activity Bar active tab: 'files' | 'search' | 'git' | 'docker' | 'extensions'
   const [activeActivity, setActiveActivity] = useState<string>('files')
   const [showLeftSidebar, setShowLeftSidebar] = useState(true)
+  const [sidebarPosition, setSidebarPosition] = useState<'left' | 'right'>(() =>
+    localStorage.getItem('omnidev_sidebar_pos') === 'right' ? 'right' : 'left'
+  )
+  const [showActivityBar, setShowActivityBar] = useState(true)
+  const [showStatusBar, setShowStatusBar] = useState(true)
+  const [isBottomMaximized, setIsBottomMaximized] = useState(false)
+  const [zenMode, setZenMode] = useState(false)
+  const [showLayoutMenu, setShowLayoutMenu] = useState(false)
+
+  const toggleSidebarPosition = () => {
+    setSidebarPosition((prev) => {
+      const next = prev === 'left' ? 'right' : 'left'
+      localStorage.setItem('omnidev_sidebar_pos', next)
+      return next
+    })
+  }
 
   // Right panel view: 'web_ai' | 'chat' | 'preview'
   const [rightTab, setRightTab] = useState<'web_ai' | 'chat' | 'preview'>('web_ai')
@@ -465,21 +484,33 @@ export default function App() {
   // Global IDE Keyboard Shortcuts (Cmd+P, Cmd+Shift+P, Cmd+B, Cmd+J, Cmd+S, Cmd+N, Cmd+O, Cmd+,)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && showLayoutMenu) {
+        setShowLayoutMenu(false)
+        return
+      }
       if (!(e.metaKey || e.ctrlKey)) return
       const key = e.key.toLowerCase()
       if (key === 'p') {
         e.preventDefault()
+        e.stopPropagation()
         setCommandPalette({ isOpen: true, mode: e.shiftKey ? 'commands' : 'files' })
       } else if (key === 'f' && e.shiftKey) {
         e.preventDefault()
+        e.stopPropagation()
         setActiveActivity('search')
         setShowLeftSidebar(true)
         setSearchFocusSignal((n) => n + 1)
+      } else if (key === 'b' && e.altKey) {
+        e.preventDefault()
+        e.stopPropagation()
+        setShowRightPane((s) => !s)
       } else if (key === 'b') {
         e.preventDefault()
+        e.stopPropagation()
         setShowLeftSidebar((s) => !s)
       } else if (key === 'j') {
         e.preventDefault()
+        e.stopPropagation()
         setShowTerminal((s) => !s)
       } else if (key === ',') {
         e.preventDefault()
@@ -494,6 +525,7 @@ export default function App() {
       } else if (key === '\\') {
         if (activeEditorView === 'file' && activeFilePath) {
           e.preventDefault()
+          e.stopPropagation()
           setSplitFilePath((prev) => (prev ? null : activeFilePath))
         }
       } else if (key === 's') {
@@ -503,9 +535,9 @@ export default function App() {
         }
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeEditorView, activeFilePath, fileContents, projectPath])
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [activeEditorView, activeFilePath, fileContents, projectPath, showLayoutMenu])
 
   const handleCheckForUpdates = async (manual = false) => {
     const api = window.electronAPI
@@ -835,9 +867,80 @@ export default function App() {
             <span className="hidden md:inline">{isPushing ? 'Pushing...' : 'Push'}</span>
           </button>
 
+          <div className="relative">
+            <button
+              onClick={() => setShowLayoutMenu((v) => !v)}
+              className={`p-1.5 rounded-md transition-colors ${
+                showLayoutMenu
+                  ? 'text-white bg-white/[0.12]'
+                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]'
+              }`}
+              title="Customize Layout (Move Side Bar, Hide Panels, Zen Mode)"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+
+            {showLayoutMenu && (
+              <div
+                className="absolute right-0 mt-1.5 w-64 rounded-xl border border-white/[0.12] bg-[#1e1e1e]/98 backdrop-blur-xl shadow-2xl p-1.5 z-50 text-xs text-zinc-200 space-y-0.5"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-2.5 py-1 text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">
+                  Customize Layout
+                </div>
+                <button
+                  onClick={() => {
+                    toggleSidebarPosition()
+                    setShowLayoutMenu(false)
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.08] text-left"
+                >
+                  <span className="flex items-center space-x-2">
+                    <ArrowLeftRight className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Move Primary Side Bar {sidebarPosition === 'left' ? 'Right' : 'Left'}</span>
+                  </span>
+                </button>
+                <div className="h-px bg-white/[0.07] my-1" />
+                {[
+                  { label: 'Activity Bar', active: showActivityBar, toggle: () => setShowActivityBar((v) => !v) },
+                  { label: 'Primary Side Bar', shortcut: '⌘B', active: showLeftSidebar, toggle: () => setShowLeftSidebar((v) => !v) },
+                  { label: 'Secondary Side Bar (AI)', shortcut: '⌥⌘B', active: showRightPane, toggle: () => setShowRightPane((v) => !v) },
+                  { label: 'Bottom Panel', shortcut: '⌘J', active: showTerminal, toggle: () => setShowTerminal((v) => !v) },
+                  { label: 'Status Bar', active: showStatusBar, toggle: () => setShowStatusBar((v) => !v) }
+                ].map((item) => (
+                  <button
+                    key={item.label}
+                    onClick={item.toggle}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/[0.08] text-left"
+                  >
+                    <span className="flex items-center space-x-2">
+                      <span className={`w-3.5 text-center ${item.active ? 'text-[#0078d4]' : 'text-transparent'}`}>✓</span>
+                      <span>{item.label}</span>
+                    </span>
+                    {item.shortcut && <span className="text-[10px] font-mono text-zinc-500">{item.shortcut}</span>}
+                  </button>
+                ))}
+                <div className="h-px bg-white/[0.07] my-1" />
+                <button
+                  onClick={() => {
+                    setZenMode((z) => !z)
+                    setShowLayoutMenu(false)
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[#0078d4]/25 text-sky-300 text-left"
+                >
+                  <span className="flex items-center space-x-2">
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    <span>{zenMode ? 'Exit Zen Mode' : 'Enter Zen Mode'}</span>
+                  </span>
+                  <span className="text-[10px] font-mono text-zinc-400">Hide All</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             onClick={() => setIsSettingsOpen(true)}
-            className="p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] rounded transition-colors"
+            className="p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] rounded-md transition-colors"
             title="Settings (API Keys & Preferences)"
           >
             <Settings className="w-3.5 h-3.5" />
@@ -845,13 +948,20 @@ export default function App() {
         </div>
       </div>
 
-      {/* 2. MAIN WORKSPACE */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* SLIM ACTIVITY BAR STRIP (44px) */}
-        <div
-          className="w-11 border-r flex flex-col justify-between items-center py-2 shrink-0 select-none z-10"
-          style={{ backgroundColor: theme.activityBarBg, borderColor: theme.borderColor }}
-        >
+      {/* 2. MAIN WORKSPACE — Curved-Edge VS Code Shell with Movable Side Bar & Zen Mode */}
+      <div
+        className={`flex-1 flex overflow-hidden gap-1.5 p-1.5 ${
+          sidebarPosition === 'right' ? 'flex-row-reverse' : 'flex-row'
+        }`}
+        style={{ backgroundColor: theme.titleBarBg }}
+        onClick={() => showLayoutMenu && setShowLayoutMenu(false)}
+      >
+        {/* SLIM ACTIVITY BAR STRIP (44px, curved edges, hideable) */}
+        {showActivityBar && !zenMode && (
+          <div
+            className="w-11 rounded-xl border flex flex-col justify-between items-center py-2 shrink-0 select-none z-10"
+            style={{ backgroundColor: theme.activityBarBg, borderColor: theme.borderColor }}
+          >
           {/* Top Activity Icons */}
           <div className="flex flex-col space-y-3">
             <button
@@ -997,15 +1107,25 @@ export default function App() {
               </span>
             )}
           </button>
-        </div>
+          </div>
+        )}
 
-        {/* Resizable Panel Layout: Left Sidebar + Center (Editor + Terminal) + Right (AI / Preview) */}
+        {/* Resizable Panel Layout: Curved-Edge Panels */}
         <div className="flex-1 flex overflow-hidden">
-          <Group orientation="horizontal">
-            {/* 1. Left Sidebar Pane: Explorer, Search, GitLens, Docker, or Extensions */}
-            {showLeftSidebar && (
+          <Group
+            orientation="horizontal"
+            className={sidebarPosition === 'right' ? 'flex-row-reverse' : ''}
+          >
+            {/* 1. Primary Sidebar Pane: Explorer, Search, GitLens, Docker, or Extensions */}
+            {showLeftSidebar && !zenMode && (
               <>
-                <Panel defaultSize="22%" minSize="14%" maxSize="40%" className="flex flex-col overflow-hidden">
+                <Panel
+                  defaultSize="22%"
+                  minSize="14%"
+                  maxSize="40%"
+                  className="flex flex-col overflow-hidden rounded-xl border"
+                  style={{ borderColor: theme.borderColor }}
+                >
                   <div
                     className="h-full flex flex-col shrink-0 select-none overflow-hidden"
                     style={{ backgroundColor: theme.sideBarBg }}
@@ -1232,15 +1352,20 @@ export default function App() {
                     )}
                   </div>
                 </Panel>
-                <Separator className="w-[3px] bg-white/[0.04] hover:bg-indigo-500/50 transition-colors cursor-col-resize select-none" />
+                <Separator className="w-[5px] bg-transparent hover:bg-[#0078d4]/60 transition-colors cursor-col-resize select-none" />
               </>
             )}
 
             {/* 2. Center: Monaco Editor & Bottom Resizable Terminal */}
-            <Panel defaultSize={showLeftSidebar ? "52%" : "68%"} minSize="30%" className="flex flex-col overflow-hidden">
+            <Panel defaultSize={showLeftSidebar && !zenMode ? '52%' : '68%'} minSize="30%" className="flex flex-col overflow-hidden">
               <Group orientation="vertical">
-                {/* Monaco Editor Pane with Tabs */}
-                <Panel defaultSize={showTerminal ? "70%" : "100%"} minSize="25%" className="flex flex-col overflow-hidden">
+                {/* Monaco Editor Pane with Tabs (Curved Edges) */}
+                <Panel
+                  defaultSize={showTerminal && !zenMode ? (isBottomMaximized ? '25%' : '70%') : '100%'}
+                  minSize="20%"
+                  className="flex flex-col overflow-hidden rounded-xl border"
+                  style={{ borderColor: theme.borderColor }}
+                >
                   {/* Editor Tab Bar */}
                   <div
                     className="h-8 border-b flex items-center justify-between px-1 overflow-x-auto shrink-0"
@@ -1645,14 +1770,25 @@ export default function App() {
                 </Panel>
 
                 {/* Bottom Resizable VS Code Panel (Problems / Output / Terminal / Ports) */}
-                {showTerminal && (
+                {showTerminal && !zenMode && (
                   <>
-                    <Separator className="h-[3px] bg-white/[0.04] hover:bg-[#0078d4]/60 transition-colors cursor-row-resize select-none" />
-                    <Panel defaultSize="30%" minSize="15%" maxSize="60%" className="flex flex-col overflow-hidden">
+                    <Separator className="h-[5px] bg-transparent hover:bg-[#0078d4]/60 transition-colors cursor-row-resize select-none" />
+                    <Panel
+                      defaultSize={isBottomMaximized ? '75%' : '30%'}
+                      minSize="15%"
+                      maxSize="85%"
+                      className="flex flex-col overflow-hidden rounded-xl border"
+                      style={{ borderColor: theme.borderColor }}
+                    >
                       <BottomPanel
                         activeTab={activeBottomTab}
                         onSelectTab={setActiveBottomTab}
-                        onClose={() => setShowTerminal(false)}
+                        onClose={() => {
+                          setShowTerminal(false)
+                          setIsBottomMaximized(false)
+                        }}
+                        isMaximized={isBottomMaximized}
+                        onToggleMaximize={() => setIsBottomMaximized((m) => !m)}
                         bgColor={theme.terminalBg}
                         tabsBg={theme.tabsBg}
                         borderColor={theme.borderColor}
@@ -1685,12 +1821,18 @@ export default function App() {
               </Group>
             </Panel>
 
-            {showRightPane && (
+            {showRightPane && !zenMode && (
               <>
-                <Separator className="w-[3px] bg-white/[0.04] hover:bg-indigo-500/50 transition-colors cursor-col-resize select-none" />
+                <Separator className="w-[5px] bg-transparent hover:bg-[#0078d4]/60 transition-colors cursor-col-resize select-none" />
 
-                {/* 3. Right Panel: Triple Mode (Web AI Free vs Custom Chat vs Live Preview) */}
-                <Panel defaultSize="28%" minSize="20%" maxSize="50%" className="flex flex-col overflow-hidden">
+                {/* 3. Secondary Side Bar: Triple Mode (Web AI Free vs Custom Chat vs Live Preview) */}
+                <Panel
+                  defaultSize="28%"
+                  minSize="20%"
+                  maxSize="50%"
+                  className="flex flex-col overflow-hidden rounded-xl border"
+                  style={{ borderColor: theme.borderColor }}
+                >
                   <div
                     className="h-full flex flex-col shrink-0 overflow-hidden"
                     style={{ backgroundColor: theme.sideBarBg }}
@@ -1770,7 +1912,19 @@ export default function App() {
         </div>
       </div>
 
+      {/* Zen Mode Floating Exit Pill */}
+      {zenMode && (
+        <button
+          onClick={() => setZenMode(false)}
+          className="fixed bottom-4 right-4 z-40 px-3 py-1.5 rounded-full bg-[#1e1e1e]/95 border border-white/15 text-xs text-zinc-200 hover:text-white hover:border-[#0078d4] shadow-xl flex items-center space-x-1.5 transition-colors"
+        >
+          <Maximize2 className="w-3.5 h-3.5 text-sky-400" />
+          <span>Exit Zen Mode</span>
+        </button>
+      )}
+
       {/* 3. QUIET PRECISION BOTTOM STATUS BAR */}
+      {showStatusBar && !zenMode && (
       <div
         className="h-6 border-t flex items-center justify-between px-3 text-[11px] select-none shrink-0 text-zinc-400 tabular-nums"
         style={{ backgroundColor: theme.statusBarBg, borderColor: theme.borderColor }}
@@ -1882,6 +2036,7 @@ export default function App() {
           </button>
         </div>
       </div>
+      )}
 
       {/* VS CODE / ANTIGRAVITY FLOATING UPDATE NOTIFICATION */}
       {showUpdateToast && (
@@ -1913,7 +2068,7 @@ export default function App() {
             </div>
           )}
 
-          {(updateState.status === 'available' || updateState.status === 'ready') && (
+          {(updateState.status === 'available' || updateState.status === 'ready' || updateState.status === 'error') && (
             <div className="flex items-center justify-end space-x-2 pt-0.5">
               {updateState.releaseUrl && (
                 <button
@@ -1929,6 +2084,8 @@ export default function App() {
               >
                 {updateState.status === 'ready'
                   ? 'Restart to Update'
+                  : updateState.status === 'error'
+                  ? 'Retry Update'
                   : updateState.canSelfUpdate
                   ? 'Download & Update'
                   : 'Download Update'}
@@ -1944,15 +2101,34 @@ export default function App() {
         initialMode={commandPalette.mode}
         onClose={() => setCommandPalette({ ...commandPalette, isOpen: false })}
         fileTree={fileTree}
+        openTabs={openTabs}
+        activeFilePath={activeFilePath}
+        activeFileContent={activeFilePath ? fileContents[activeFilePath] || '' : ''}
         projectPath={projectPath}
         themes={POPULAR_THEMES}
         currentThemeId={selectedTheme}
+        sidebarPosition={sidebarPosition}
+        zenMode={zenMode}
         onSelectFile={handleSelectFile}
+        onGoToLine={(line, column = 1) => {
+          if (editorRef.current) {
+            editorRef.current.revealPositionInCenter({ lineNumber: line, column })
+            editorRef.current.setPosition({ lineNumber: line, column })
+            editorRef.current.focus()
+          }
+        }}
         onSelectTheme={(id) => {
           setSelectedTheme(id)
           if (monaco) applyMonacoTheme(monaco, id)
         }}
         onToggleSidebar={() => setShowLeftSidebar((s) => !s)}
+        onToggleSidebarPosition={toggleSidebarPosition}
+        onToggleActivityBar={() => setShowActivityBar((v) => !v)}
+        onToggleStatusBar={() => setShowStatusBar((v) => !v)}
+        onToggleZenMode={() => setZenMode((z) => !z)}
+        onToggleSplitEditor={() => {
+          if (activeFilePath) setSplitFilePath((prev) => (prev ? null : activeFilePath))
+        }}
         onToggleTerminal={() => setShowTerminal((s) => !s)}
         onToggleRightPane={() => setShowRightPane((s) => !s)}
         onOpenWelcome={() => {
