@@ -559,8 +559,24 @@ export default function App() {
       handleCheckForUpdates(false)
     }, 2000)
 
+    let lastPoll = Date.now()
+    const interval = setInterval(() => {
+      lastPoll = Date.now()
+      handleCheckForUpdates(false)
+    }, 30 * 60 * 1000)
+
+    const onWindowFocus = () => {
+      if (Date.now() - lastPoll >= 15 * 60 * 1000) {
+        lastPoll = Date.now()
+        handleCheckForUpdates(false)
+      }
+    }
+    window.addEventListener('focus', onWindowFocus)
+
     return () => {
       clearTimeout(timer)
+      clearInterval(interval)
+      window.removeEventListener('focus', onWindowFocus)
       if (typeof unsubscribe === 'function') unsubscribe()
     }
   }, [])
@@ -709,8 +725,39 @@ export default function App() {
           </span>
         </button>
 
-        {/* Right: Theme Switcher, Push & Settings */}
+        {/* Right: Top Update Pill, Theme Switcher, Push & Settings */}
         <div className="flex items-center space-x-1.5 app-no-drag shrink-0">
+          {(updateState.status === 'available' ||
+            updateState.status === 'downloading' ||
+            updateState.status === 'extracting' ||
+            updateState.status === 'ready') && (
+            <button
+              onClick={handleDownloadAndApplyUpdate}
+              disabled={updateState.status === 'downloading' || updateState.status === 'extracting'}
+              className={`flex items-center space-x-1.5 px-2.5 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+                updateState.status === 'ready'
+                  ? 'bg-emerald-600/90 hover:bg-emerald-500 text-white border-emerald-400/30'
+                  : 'bg-[#2563eb]/90 hover:bg-[#1d4ed8] text-white border-sky-400/30'
+              } disabled:opacity-75`}
+              title={updateState.message || `Update to v${updateState.latestVersion}`}
+            >
+              {updateState.status === 'downloading' || updateState.status === 'extracting' ? (
+                <RotateCw className="w-3 h-3 animate-spin" />
+              ) : (
+                <ArrowDownToLine className="w-3 h-3" />
+              )}
+              <span>
+                {updateState.status === 'ready'
+                  ? 'Restart to Update'
+                  : updateState.status === 'downloading'
+                  ? `Updating ${updateState.percent}%`
+                  : updateState.status === 'extracting'
+                  ? 'Installing...'
+                  : `Download Update (v${updateState.latestVersion})`}
+              </span>
+            </button>
+          )}
+
           <div
             className="flex items-center space-x-1.5 border border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.06] rounded px-2 py-0.5 text-xs text-zinc-300 transition-colors"
           >
