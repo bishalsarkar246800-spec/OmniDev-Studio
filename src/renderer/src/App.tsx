@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import Editor, { useMonaco } from '@monaco-editor/react'
+import { Group, Panel, Separator } from 'react-resizable-panels'
 import {
   Files,
   Search,
@@ -13,7 +14,7 @@ import {
   FilePlus,
   FolderPlus,
   Layers,
-  Sparkles,
+  Code2,
   Terminal as TerminalIcon,
   Eye,
   PanelLeftClose,
@@ -22,7 +23,17 @@ import {
   Save,
   Check,
   Palette,
-  Globe
+  Globe,
+  ChevronRight,
+  ChevronDown,
+  PanelRight,
+  PanelRightClose,
+  Home,
+  AlertCircle,
+  AlertTriangle,
+  Radio,
+  RotateCw,
+  ArrowDownToLine
 } from 'lucide-react'
 import { FileTree, FileNode } from './components/FileTree'
 import { TerminalPane } from './components/TerminalPane'
@@ -32,7 +43,35 @@ import { WebAIPane } from './components/WebAIPane'
 import { SettingsModal } from './components/SettingsModal'
 import { DiffReviewModal } from './components/DiffReviewModal'
 import { NewItemModal } from './components/NewItemModal'
+import { DockerPanel } from './components/DockerPanel'
+import { GitLensPanel, CommitGraphView, GitStatusData } from './components/GitLensPanel'
+import { ExtensionsPanel } from './components/ExtensionsPanel'
+import { ExtensionDetailView } from './components/ExtensionDetailView'
+import { WelcomePage, WalkthroughStep } from './components/WelcomePage'
+import { CommandPalette } from './components/CommandPalette'
 import { POPULAR_THEMES, registerAllThemes, applyMonacoTheme } from './services/themes'
+import type { VSCodeExtensionItem } from './types/extensions'
+
+function getLanguageDisplay(filePath: string | null): string {
+  if (!filePath) return 'Plain Text'
+  const lower = filePath.toLowerCase()
+  if (lower.endsWith('.tsx')) return 'TypeScript React'
+  if (lower.endsWith('.ts')) return 'TypeScript'
+  if (lower.endsWith('.jsx')) return 'JavaScript React'
+  if (lower.endsWith('.js') || lower.endsWith('.mjs')) return 'JavaScript'
+  if (lower.endsWith('.py')) return 'Python'
+  if (lower.endsWith('.java')) return 'Java'
+  if (lower.endsWith('.cpp') || lower.endsWith('.cc')) return 'C++'
+  if (lower.endsWith('.c') || lower.endsWith('.h')) return 'C'
+  if (lower.endsWith('.sql')) return 'SQL'
+  if (lower.endsWith('.go')) return 'Go'
+  if (lower.endsWith('.rs')) return 'Rust'
+  if (lower.endsWith('.json')) return 'JSON'
+  if (lower.endsWith('.css') || lower.endsWith('.scss')) return 'CSS'
+  if (lower.endsWith('.html')) return 'HTML'
+  if (lower.endsWith('.md')) return 'Markdown'
+  return 'Plain Text'
+}
 
 export default function App() {
   const [projectPath, setProjectPath] = useState<string | null>('/Users/apple/Documents/CSE PROJECT/OmniDev-Studio')
@@ -42,9 +81,18 @@ export default function App() {
   const [fileContents, setFileContents] = useState<{ [path: string]: string }>({})
   const [detectedUrl, setDetectedUrl] = useState<string | null>(null)
   
-  // Theme state: defaults to JellyFish (persisted to localStorage)
+  // Theme state: defaults cleanly to Obsidian Zinc (migrating legacy v1.0.0 implicit JellyFish once)
   const [selectedTheme, setSelectedTheme] = useState<string>(() => {
-    return localStorage.getItem('omnidev_theme') || 'jellyfish'
+    const migrated = localStorage.getItem('omnidev_ui_v2_migrated')
+    const saved = localStorage.getItem('omnidev_theme')
+    if (!migrated) {
+      localStorage.setItem('omnidev_ui_v2_migrated', '1')
+      if (!saved || saved === 'jellyfish') {
+        localStorage.setItem('omnidev_theme', 'omnidev-zinc')
+        return 'omnidev-zinc'
+      }
+    }
+    return saved || 'omnidev-zinc'
   })
   
   const monaco = useMonaco()
@@ -56,9 +104,40 @@ export default function App() {
 
   // Right panel view: 'web_ai' | 'chat' | 'preview'
   const [rightTab, setRightTab] = useState<'web_ai' | 'chat' | 'preview'>('web_ai')
+  const [showRightPane, setShowRightPane] = useState(true)
   const [showTerminal, setShowTerminal] = useState(true)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
+  const [commandPalette, setCommandPalette] = useState<{
+    isOpen: boolean
+    mode: 'files' | 'commands'
+  }>({ isOpen: false, mode: 'files' })
+
+  // In-App Auto-Updater state (VS Code / Antigravity style)
+  const [appVersion, setAppVersion] = useState<string>('1.1.0')
+  const [showUpdateToast, setShowUpdateToast] = useState<boolean>(false)
+  const [updateState, setUpdateState] = useState<{
+    status: 'idle' | 'checking' | 'available' | 'downloading' | 'extracting' | 'ready' | 'up_to_date' | 'error'
+    percent: number
+    message: string
+    latestVersion: string
+    releaseUrl: string
+    directZipUrl: string | null
+    downloadUrl: string | null
+    canSelfUpdate: boolean
+  }>({
+    status: 'idle',
+    percent: 0,
+    message: '',
+    latestVersion: '1.1.0',
+    releaseUrl: '',
+    directZipUrl: null,
+    downloadUrl: null,
+    canSelfUpdate: false
+  })
+
+  // Search input state
+  const [searchQuery, setSearchQuery] = useState('')
 
   // New Item (File/Folder) Modal State
   const [newItemModal, setNewItemModal] = useState<{
@@ -71,11 +150,41 @@ export default function App() {
     type: 'file'
   })
 
+  // Explorer collapsible sections
+  const [showOpenEditors, setShowOpenEditors] = useState(false)
+  const [showExplorerGraph, setShowExplorerGraph] = useState(true)
+
+  // Welcome, Walkthroughs & Extension Detail Tab state
+  const [showWelcomeOnStartup, setShowWelcomeOnStartup] = useState<boolean>(() => {
+    const saved = localStorage.getItem('omnidev_show_welcome')
+    return saved === null ? true : saved === 'true'
+  })
+  const [showWelcomeTab, setShowWelcomeTab] = useState<boolean>(() => {
+    const saved = localStorage.getItem('omnidev_show_welcome')
+    return saved === null ? true : saved === 'true'
+  })
+  const [selectedExtension, setSelectedExtension] = useState<VSCodeExtensionItem | null>(null)
+  const [activeEditorView, setActiveEditorView] = useState<'file' | 'welcome' | 'extension'>(() => {
+    const saved = localStorage.getItem('omnidev_show_welcome')
+    return saved === null || saved === 'true' ? 'welcome' : 'file'
+  })
+  const [extRefreshSignal, setExtRefreshSignal] = useState(0)
+  const [recentFolders, setRecentFolders] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('omnidev_recent_folders')
+      if (saved) return JSON.parse(saved)
+    } catch {}
+    return ['/Users/apple/Documents/CSE PROJECT/OmniDev-Studio']
+  })
+
   // Git state
-  const [gitStatus, setGitStatus] = useState<{ branch: string; modified: number; files: string[] }>({
+  const [gitStatus, setGitStatus] = useState<GitStatusData>({
     branch: 'main',
     modified: 0,
-    files: []
+    files: [],
+    hasRemote: false,
+    changes: [],
+    stats: { additions: 0, deletions: 0, changedFilesCount: 0 }
   })
   const [isPushing, setIsPushing] = useState(false)
 
@@ -114,13 +223,84 @@ export default function App() {
     }
   }, [monaco, selectedTheme])
 
+  const addRecentFolder = (folderPath: string) => {
+    setRecentFolders((prev) => {
+      const next = [folderPath, ...prev.filter((p) => p !== folderPath)].slice(0, 12)
+      localStorage.setItem('omnidev_recent_folders', JSON.stringify(next))
+      return next
+    })
+  }
+
+  const handleOpenFolderPath = (path: string) => {
+    setProjectPath(path)
+    addRecentFolder(path)
+    setOpenTabs([])
+    setActiveFilePath(null)
+    setActiveActivity('files')
+    setShowLeftSidebar(true)
+  }
+
   const handleOpenFolder = async () => {
     if (!window.electronAPI) return
     const path = await window.electronAPI.openFolderDialog()
     if (path) {
-      setProjectPath(path)
-      setOpenTabs([])
-      setActiveFilePath(null)
+      handleOpenFolderPath(path)
+    }
+  }
+
+  const handleOpenAny = async () => {
+    if (!window.electronAPI?.openAnyDialog) {
+      await handleOpenFolder()
+      return
+    }
+    const chosen = await window.electronAPI.openAnyDialog()
+    if (!chosen) return
+    if (chosen.isDirectory) {
+      handleOpenFolderPath(chosen.path)
+    } else {
+      await handleSelectFile(chosen.path)
+    }
+  }
+
+  const handleCloneRepository = async (repoUrl: string, parentDir: string) => {
+    if (!window.electronAPI?.gitClone) return
+    const res = await window.electronAPI.gitClone(repoUrl, parentDir)
+    if (res.success && res.path) {
+      handleOpenFolderPath(res.path)
+    } else {
+      alert(res.error || 'Failed to clone repository.')
+    }
+  }
+
+  const handleWalkthroughAction = (action: WalkthroughStep['actionType']) => {
+    switch (action) {
+      case 'theme':
+      case 'extensions':
+        setActiveActivity('extensions')
+        setShowLeftSidebar(true)
+        break
+      case 'openFolder':
+        handleOpenFolder()
+        break
+      case 'terminal':
+        setShowTerminal(true)
+        break
+      case 'webAi':
+        setShowRightPane(true)
+        setRightTab('web_ai')
+        break
+      case 'apiChat':
+        setShowRightPane(true)
+        setRightTab('chat')
+        break
+      case 'docker':
+        setActiveActivity('docker')
+        setShowLeftSidebar(true)
+        break
+      case 'git':
+        setActiveActivity('git')
+        setShowLeftSidebar(true)
+        break
     }
   }
 
@@ -129,6 +309,7 @@ export default function App() {
       setOpenTabs((prev) => [...prev, path])
     }
     setActiveFilePath(path)
+    setActiveEditorView('file')
 
     if (fileContents[path] === undefined && window.electronAPI) {
       const content = await window.electronAPI.readFile(path)
@@ -141,7 +322,14 @@ export default function App() {
     const remaining = openTabs.filter((t) => t !== path)
     setOpenTabs(remaining)
     if (activeFilePath === path) {
-      setActiveFilePath(remaining.length > 0 ? remaining[remaining.length - 1] : null)
+      if (remaining.length > 0) {
+        setActiveFilePath(remaining[remaining.length - 1])
+        setActiveEditorView('file')
+      } else {
+        setActiveFilePath(null)
+        if (showWelcomeTab) setActiveEditorView('welcome')
+        else if (selectedExtension) setActiveEditorView('extension')
+      }
     }
   }
 
@@ -197,50 +385,212 @@ export default function App() {
     refreshFiles()
   }
 
+  // Global IDE Keyboard Shortcuts (Cmd+P, Cmd+Shift+P, Cmd+B, Cmd+J, Cmd+S)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return
+      const key = e.key.toLowerCase()
+      if (key === 'p') {
+        e.preventDefault()
+        setCommandPalette({ isOpen: true, mode: e.shiftKey ? 'commands' : 'files' })
+      } else if (key === 'b') {
+        e.preventDefault()
+        setShowLeftSidebar((s) => !s)
+      } else if (key === 'j') {
+        e.preventDefault()
+        setShowTerminal((s) => !s)
+      } else if (key === 's') {
+        if (activeEditorView === 'file' && activeFilePath) {
+          e.preventDefault()
+          handleSaveActiveFile()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [activeEditorView, activeFilePath, fileContents])
+
+  const handleCheckForUpdates = async (manual = false) => {
+    const api = window.electronAPI
+    if (!api?.checkUpdate) return
+    if (manual) {
+      setUpdateState((prev) => ({ ...prev, status: 'checking', message: 'Checking for updates...' }))
+      setShowUpdateToast(true)
+    }
+    try {
+      const info = await api.checkUpdate()
+      if (info.currentVersion) setAppVersion(info.currentVersion)
+      if (info.hasUpdate) {
+        setUpdateState({
+          status: 'available',
+          percent: 0,
+          message: `OmniDev Studio v${info.latestVersion} is available.`,
+          latestVersion: info.latestVersion,
+          releaseUrl: info.releaseUrl || '',
+          directZipUrl: info.directZipUrl || null,
+          downloadUrl: info.downloadUrl || null,
+          canSelfUpdate: Boolean(info.canSelfUpdate)
+        })
+        setShowUpdateToast(true)
+      } else if (info.ok) {
+        setUpdateState((prev) => ({
+          ...prev,
+          status: 'up_to_date',
+          latestVersion: info.latestVersion || appVersion,
+          message: `You are running the latest version (v${info.currentVersion}).`
+        }))
+        if (manual) {
+          setShowUpdateToast(true)
+          setTimeout(() => setShowUpdateToast(false), 3200)
+        }
+      } else if (manual) {
+        setUpdateState((prev) => ({
+          ...prev,
+          status: 'error',
+          message: info.error || 'Could not reach GitHub Releases.'
+        }))
+        setShowUpdateToast(true)
+      }
+    } catch (err: any) {
+      if (manual) {
+        setUpdateState((prev) => ({
+          ...prev,
+          status: 'error',
+          message: String(err?.message || err)
+        }))
+        setShowUpdateToast(true)
+      }
+    }
+  }
+
+  const handleDownloadAndApplyUpdate = async () => {
+    const api = window.electronAPI
+    if (!api) return
+    if (updateState.status === 'ready') {
+      await api.applyUpdateAndRestart()
+      return
+    }
+    if (updateState.canSelfUpdate && updateState.directZipUrl) {
+      const res = await api.startUpdate(updateState.directZipUrl, updateState.latestVersion)
+      if (!res.ok) {
+        setUpdateState((prev) => ({ ...prev, status: 'error', message: res.message }))
+      }
+      return
+    }
+    const target = updateState.downloadUrl || updateState.releaseUrl
+    if (target) window.open(target, '_blank')
+  }
+
+  useEffect(() => {
+    const api = window.electronAPI
+    if (!api) return
+    api.getAppVersion?.().then((v) => {
+      if (v) setAppVersion(v)
+    }).catch(() => {})
+
+    const unsubscribe = api.onUpdateStatus?.((st) => {
+      setUpdateState((prev) => ({
+        ...prev,
+        status: st.status,
+        percent: st.percent ?? prev.percent,
+        message: st.message || prev.message,
+        latestVersion: st.version || prev.latestVersion
+      }))
+      if (st.status === 'downloading' || st.status === 'extracting' || st.status === 'ready' || st.status === 'error') {
+        setShowUpdateToast(true)
+      }
+    })
+
+    const timer = setTimeout(() => {
+      handleCheckForUpdates(false)
+    }, 2000)
+
+    return () => {
+      clearTimeout(timer)
+      if (typeof unsubscribe === 'function') unsubscribe()
+    }
+  }, [])
+
   return (
     <div
       className="flex flex-col h-screen w-screen overflow-hidden font-sans select-none text-gray-200"
       style={{ backgroundColor: theme.editorBg }}
     >
-      {/* 1. TOP HEADER TITLEBAR */}
+      {/* 1. COMPACT PRECISION TOP HEADER */}
       <div
-        className="h-9 border-b flex items-center justify-between px-3 select-none shrink-0"
+        className="h-9 border-b flex items-center justify-between px-3 select-none shrink-0 app-drag"
         style={{ backgroundColor: theme.titleBarBg, borderColor: theme.borderColor }}
       >
-        {/* Left window actions */}
-        <div className="flex items-center space-x-3">
-          <div className="flex space-x-1.5 ml-14">
+        {/* Left: macOS traffic-light clearance + layout toggles */}
+        <div className="flex items-center space-x-1.5 app-no-drag ml-16">
+          <div className="flex items-center space-x-0.5 bg-white/[0.03] border border-white/[0.06] rounded p-0.5">
             <button
               onClick={() => setShowLeftSidebar(!showLeftSidebar)}
-              className="p-1 hover:bg-white/10 text-gray-400 hover:text-white rounded"
-              title="Toggle Sidebar (Cmd+B)"
+              className={`p-1 rounded transition-colors ${
+                showLeftSidebar ? 'text-zinc-100 bg-white/[0.09]' : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+              title="Toggle Sidebar (⌘B)"
             >
               {showLeftSidebar ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeft className="w-3.5 h-3.5" />}
             </button>
             <button
               onClick={() => setShowTerminal(!showTerminal)}
-              className="p-1 hover:bg-white/10 text-gray-400 hover:text-white rounded"
-              title="Toggle Terminal (Cmd+J)"
+              className={`p-1 rounded transition-colors ${
+                showTerminal ? 'text-zinc-100 bg-white/[0.09]' : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+              title="Toggle Terminal (⌘J)"
             >
               <TerminalIcon className="w-3.5 h-3.5" />
             </button>
+            <button
+              onClick={() => setShowRightPane(!showRightPane)}
+              className={`p-1 rounded transition-colors ${
+                showRightPane ? 'text-zinc-100 bg-white/[0.09]' : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+              title="Toggle Tools & Preview Pane"
+            >
+              {showRightPane ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRight className="w-3.5 h-3.5" />}
+            </button>
           </div>
 
-          <div className="flex items-center space-x-1 text-xs text-gray-400">
-            <span className="font-semibold text-gray-200">OmniDev Studio</span>
-            <span className="text-gray-600">/</span>
-            <span className="truncate max-w-[180px]">{projectPath ? projectPath.split('/').pop() : 'No Project'}</span>
-          </div>
+          <button
+            onClick={() => {
+              setShowWelcomeTab(true)
+              setActiveEditorView('welcome')
+            }}
+            className="p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] rounded transition-colors"
+            title="Start Page"
+          >
+            <Home className="w-3.5 h-3.5" />
+          </button>
         </div>
 
-        {/* Center: Theme Selector & Git Actions */}
-        <div className="flex items-center space-x-2">
-          {/* Theme Dropdown */}
+        {/* Center: Clean Monochrome Command Bar */}
+        <button
+          onClick={() => setCommandPalette({ isOpen: true, mode: 'files' })}
+          className="app-no-drag flex items-center justify-between w-full max-w-sm mx-4 px-2.5 py-1 rounded-md bg-black/25 hover:bg-white/[0.05] border border-white/[0.07] text-[11.5px] text-zinc-400 transition-colors group"
+          title="Search files or run commands (⌘P)"
+        >
+          <div className="flex items-center space-x-2 min-w-0">
+            <Search className="w-3 h-3 text-zinc-500 group-hover:text-zinc-300 shrink-0" />
+            <span className="truncate text-zinc-300 font-medium">
+              {projectPath ? projectPath.split('/').pop() : 'OmniDev Studio'}
+            </span>
+            <span className="text-zinc-500 hidden sm:inline truncate">
+              — Quick Open
+            </span>
+          </div>
+          <span className="text-[10px] font-mono px-1.5 rounded bg-white/[0.04] border border-white/[0.07] text-zinc-500 shrink-0">
+            ⌘P
+          </span>
+        </button>
+
+        {/* Right: Theme Switcher, Push & Settings */}
+        <div className="flex items-center space-x-1.5 app-no-drag shrink-0">
           <div
-            className="flex items-center space-x-1 border rounded px-2 py-0.5 text-xs text-gray-300"
-            style={{ backgroundColor: theme.sideBarBg, borderColor: theme.borderColor }}
+            className="flex items-center space-x-1.5 border border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.06] rounded px-2 py-0.5 text-xs text-zinc-300 transition-colors"
           >
-            <Palette className="w-3.5 h-3.5" style={{ color: theme.accentColor }} />
+            <Palette className="w-3 h-3 shrink-0 text-zinc-400" />
             <select
               value={selectedTheme}
               onChange={(e) => {
@@ -250,61 +600,42 @@ export default function App() {
                   applyMonacoTheme(monaco, nextTheme)
                 }
               }}
-              className="bg-transparent text-gray-200 text-xs outline-none cursor-pointer"
-              title="Change Editor Theme"
+              className="bg-transparent text-zinc-200 text-[11px] outline-none cursor-pointer max-w-[125px]"
+              title="Change Color Theme"
             >
               {POPULAR_THEMES.map((t) => (
-                <option key={t.id} value={t.id} className="bg-[#121620] text-gray-200">
+                <option key={t.id} value={t.id} className="bg-[#12141a] text-zinc-200">
                   {t.name}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Git Branch Badge */}
-          <div
-            className="flex items-center space-x-1 px-2 py-0.5 border rounded text-xs text-gray-300"
-            style={{ backgroundColor: theme.sideBarBg, borderColor: theme.borderColor }}
-          >
-            <GitBranch className="w-3 h-3" style={{ color: theme.accentColor }} />
-            <span>{gitStatus.branch}</span>
-            {gitStatus.modified > 0 && (
-              <span className="ml-1 px-1 bg-amber-500/20 text-amber-300 rounded text-[10px]">
-                {gitStatus.modified} modified
-              </span>
-            )}
-          </div>
-
-          {/* Git Push Button */}
           <button
             onClick={handleGitPush}
             disabled={isPushing}
-            className="flex items-center space-x-1 px-2.5 py-0.5 text-white rounded text-xs font-medium shadow"
-            style={{ backgroundColor: theme.accentColor }}
-            title="Auto-Commit & Push to GitHub"
+            className="flex items-center space-x-1.5 px-2.5 py-0.5 text-zinc-200 bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.08] rounded text-[11px] font-medium transition-colors"
+            title="Commit & Push to Remote"
           >
-            <UploadCloud className="w-3 h-3" />
-            <span>{isPushing ? 'Pushing...' : 'Push GitHub'}</span>
+            <UploadCloud className="w-3 h-3 text-zinc-300" />
+            <span className="hidden md:inline">{isPushing ? 'Pushing...' : 'Push'}</span>
           </button>
-        </div>
 
-        {/* Right Settings */}
-        <div className="flex items-center space-x-1">
           <button
             onClick={() => setIsSettingsOpen(true)}
-            className="p-1.5 text-gray-400 hover:text-white hover:bg-white/10 rounded"
-            title="Settings (BYOK API Keys)"
+            className="p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] rounded transition-colors"
+            title="Settings (API Keys & Preferences)"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* 2. MAIN WORKSPACE (VS CODE ACTIVITY STRIP + SIDEBAR + EDITOR/TERMINAL + RIGHT DUAL PANE) */}
+      {/* 2. MAIN WORKSPACE */}
       <div className="flex-1 flex overflow-hidden">
-        {/* VS CODE ACTIVITY BAR STRIP (The iconic vertical bar user requested) */}
+        {/* SLIM ACTIVITY BAR STRIP (44px) */}
         <div
-          className="w-12 border-r flex flex-col justify-between items-center py-2 shrink-0 select-none"
+          className="w-11 border-r flex flex-col justify-between items-center py-2 shrink-0 select-none z-10"
           style={{ backgroundColor: theme.activityBarBg, borderColor: theme.borderColor }}
         >
           {/* Top Activity Icons */}
@@ -355,46 +686,31 @@ export default function App() {
 
             <button
               onClick={() => {
-                if (activeActivity === 'debug') setShowLeftSidebar(!showLeftSidebar)
+                if (activeActivity === 'git') setShowLeftSidebar(!showLeftSidebar)
                 else {
-                  setActiveActivity('debug')
+                  setActiveActivity('git')
                   setShowLeftSidebar(true)
                 }
               }}
-              title="Run and Debug"
+              title="Source Control / GitLens"
               className={`p-2 rounded relative ${
-                activeActivity === 'debug' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
+                activeActivity === 'git' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
               }`}
             >
-              {activeActivity === 'debug' && showLeftSidebar && (
+              {activeActivity === 'git' && showLeftSidebar && (
                 <span
                   className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
                   style={{ backgroundColor: theme.accentColor }}
                 />
               )}
-              <Bug className="w-5 h-5" />
-            </button>
-
-            <button
-              onClick={() => {
-                if (activeActivity === 'extensions') setShowLeftSidebar(!showLeftSidebar)
-                else {
-                  setActiveActivity('extensions')
-                  setShowLeftSidebar(true)
-                }
-              }}
-              title="Extensions"
-              className={`p-2 rounded relative ${
-                activeActivity === 'extensions' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              {activeActivity === 'extensions' && showLeftSidebar && (
+              <GitBranch className="w-[18px] h-[18px]" strokeWidth={1.65} />
+              {gitStatus.modified > 0 && (
                 <span
-                  className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
-                  style={{ backgroundColor: theme.accentColor }}
-                />
+                  className="absolute bottom-0.5 right-0.5 min-w-[14px] h-[14px] px-1 flex items-center justify-center rounded text-[9px] font-mono tabular-nums font-semibold bg-zinc-700 text-zinc-100 border border-black/40"
+                >
+                  {gitStatus.modified}
+                </span>
               )}
-              <Blocks className="w-5 h-5" />
             </button>
 
             <button
@@ -421,310 +737,821 @@ export default function App() {
 
             <button
               onClick={() => {
-                if (activeActivity === 'git') setShowLeftSidebar(!showLeftSidebar)
+                if (activeActivity === 'extensions') setShowLeftSidebar(!showLeftSidebar)
                 else {
-                  setActiveActivity('git')
+                  setActiveActivity('extensions')
                   setShowLeftSidebar(true)
                 }
               }}
-              title="Source Control"
+              title="Extensions (GitLens, Docker, Themes, Live Server)"
               className={`p-2 rounded relative ${
-                activeActivity === 'git' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
+                activeActivity === 'extensions' && showLeftSidebar ? 'text-white' : 'text-gray-400 hover:text-white'
               }`}
             >
-              {activeActivity === 'git' && showLeftSidebar && (
+              {activeActivity === 'extensions' && showLeftSidebar && (
                 <span
                   className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r"
                   style={{ backgroundColor: theme.accentColor }}
                 />
               )}
-              <GitBranch className="w-5 h-5" />
-              {gitStatus.modified > 0 && (
-                <span
-                  className="absolute top-1 right-1 px-1 rounded-full text-[9px] font-bold text-white"
-                  style={{ backgroundColor: theme.accentColor }}
-                >
-                  {gitStatus.modified}
-                </span>
-              )}
+              <Blocks className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Bottom Settings Icon */}
+          {/* Bottom Settings Icon + Update Indicator Badge (VS Code style) */}
           <button
-            onClick={() => setIsSettingsOpen(true)}
-            title="Settings"
-            className="p-2 text-gray-400 hover:text-white"
+            onClick={() => {
+              if (updateState.status === 'available' || updateState.status === 'ready') {
+                setShowUpdateToast((s) => !s)
+              } else {
+                setIsSettingsOpen(true)
+              }
+            }}
+            title={
+              updateState.status === 'ready'
+                ? `Restart to Update (v${updateState.latestVersion})`
+                : updateState.status === 'available'
+                ? `Update Available (v${updateState.latestVersion})`
+                : 'Settings'
+            }
+            className="p-2 text-zinc-400 hover:text-zinc-100 relative transition-colors"
           >
-            <Settings className="w-5 h-5" />
+            <Settings className="w-[18px] h-[18px]" strokeWidth={1.65} />
+            {(updateState.status === 'available' || updateState.status === 'ready') && (
+              <span className="absolute bottom-1 right-1 min-w-[14px] h-[14px] px-1 flex items-center justify-center rounded-full text-[9px] font-semibold bg-[#4c8bf5] text-white">
+                1
+              </span>
+            )}
           </button>
         </div>
 
-        {/* Left Sidebar Pane: File Tree or Tools */}
-        {showLeftSidebar && (
-          <div
-            className="w-56 border-r flex flex-col shrink-0 select-none"
-            style={{ backgroundColor: theme.sideBarBg, borderColor: theme.borderColor }}
-          >
-            {activeActivity === 'files' && (
+        {/* Resizable Panel Layout: Left Sidebar + Center (Editor + Terminal) + Right (AI / Preview) */}
+        <div className="flex-1 flex overflow-hidden">
+          <Group orientation="horizontal">
+            {/* 1. Left Sidebar Pane: Explorer, Search, GitLens, Docker, or Extensions */}
+            {showLeftSidebar && (
               <>
-                <div
-                  className="flex items-center justify-between px-3 py-2 border-b text-xs font-semibold text-gray-300"
-                  style={{ borderColor: theme.borderColor }}
-                >
-                  <span className="uppercase tracking-wider text-[10px] text-gray-400">Explorer</span>
-                  <div className="flex items-center space-x-1">
-                    {projectPath && (
-                      <>
-                        <button
-                          onClick={() => handleTriggerNewItem(projectPath, 'file')}
-                          title="New File"
-                          className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
+                <Panel defaultSize="22%" minSize="14%" maxSize="40%" className="flex flex-col overflow-hidden">
+                  <div
+                    className="h-full flex flex-col shrink-0 select-none overflow-hidden"
+                    style={{ backgroundColor: theme.sideBarBg }}
+                  >
+                    {activeActivity === 'files' && (
+                      <div className="flex flex-col h-full w-full overflow-hidden">
+                        {/* Explorer Header */}
+                        <div
+                          className="flex items-center justify-between px-3 py-1.5 border-b text-xs font-medium text-zinc-400 shrink-0"
+                          style={{ borderColor: theme.borderColor }}
                         >
-                          <FilePlus className="w-3.5 h-3.5" style={{ color: theme.accentColor }} />
-                        </button>
-                        <button
-                          onClick={() => handleTriggerNewItem(projectPath, 'folder')}
-                          title="New Folder"
-                          className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
-                        >
-                          <FolderPlus className="w-3.5 h-3.5 text-amber-400" />
-                        </button>
-                      </>
-                    )}
-                    <button
-                      onClick={handleOpenFolder}
-                      title="Open Local Folder"
-                      className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
-                    >
-                      <FolderOpen className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
+                          <span className="uppercase tracking-wider text-[10px]">Explorer</span>
+                          <div className="flex items-center space-x-0.5">
+                            {projectPath && (
+                              <>
+                                <button
+                                  onClick={() => handleTriggerNewItem(projectPath, 'file')}
+                                  title="New File"
+                                  className="p-1 hover:bg-white/[0.08] rounded text-zinc-400 hover:text-zinc-100 transition-colors"
+                                >
+                                  <FilePlus className="w-3.5 h-3.5" strokeWidth={1.65} />
+                                </button>
+                                <button
+                                  onClick={() => handleTriggerNewItem(projectPath, 'folder')}
+                                  title="New Folder"
+                                  className="p-1 hover:bg-white/[0.08] rounded text-zinc-400 hover:text-zinc-100 transition-colors"
+                                >
+                                  <FolderPlus className="w-3.5 h-3.5" strokeWidth={1.65} />
+                                </button>
+                              </>
+                            )}
+                            <button
+                              onClick={handleOpenFolder}
+                              title="Open Local Folder"
+                              className="p-1 hover:bg-white/[0.08] rounded text-zinc-400 hover:text-zinc-100 transition-colors"
+                            >
+                              <FolderOpen className="w-3.5 h-3.5" strokeWidth={1.65} />
+                            </button>
+                          </div>
+                        </div>
 
-                <div className="flex-1 overflow-y-auto p-1.5">
-                  <FileTree
-                    files={fileTree}
-                    activeFilePath={activeFilePath}
-                    onSelectFile={handleSelectFile}
-                    onCreateFile={(parent) => handleTriggerNewItem(parent, 'file')}
-                    onDeleteFile={handleDeleteFile}
-                  />
-                </div>
+                        {/* Stacked Resizable Explorer + GitLens Commit Graph */}
+                        <div className="flex-1 overflow-hidden flex flex-col">
+                          <Group orientation="vertical">
+                            <Panel
+                              defaultSize={showExplorerGraph ? '52%' : '100%'}
+                              minSize="20%"
+                              className="flex flex-col overflow-hidden"
+                            >
+                              <div className="flex-1 overflow-y-auto">
+                                {/* Open Editors Section */}
+                                <button
+                                  onClick={() => setShowOpenEditors(!showOpenEditors)}
+                                  className="w-full flex items-center space-x-1 px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-gray-300 hover:bg-white/[0.04] border-b border-white/[0.04]"
+                                >
+                                  {showOpenEditors ? (
+                                    <ChevronDown className="w-3 h-3 text-gray-400" />
+                                  ) : (
+                                    <ChevronRight className="w-3 h-3 text-gray-400" />
+                                  )}
+                                  <span>Open Editors</span>
+                                  {openTabs.length > 0 && (
+                                    <span className="ml-auto text-[10px] text-gray-500">
+                                      {openTabs.length}
+                                    </span>
+                                  )}
+                                </button>
+
+                                {showOpenEditors && (
+                                  <div className="py-0.5 border-b border-white/[0.04]">
+                                    {openTabs.length === 0 ? (
+                                      <div className="px-5 py-1 text-[11px] text-gray-500">
+                                        No open editors
+                                      </div>
+                                    ) : (
+                                      openTabs.map((t) => (
+                                        <div
+                                          key={t}
+                                          onClick={() => setActiveFilePath(t)}
+                                          className={`group flex items-center justify-between px-4 py-0.5 text-[11.5px] cursor-pointer ${
+                                            activeFilePath === t
+                                              ? 'bg-white/15 text-white'
+                                              : 'text-gray-300 hover:bg-white/[0.06]'
+                                          }`}
+                                        >
+                                          <span className="truncate">{t.split('/').pop()}</span>
+                                          <button
+                                            onClick={(e) => handleCloseTab(t, e)}
+                                            className="opacity-0 group-hover:opacity-100 hover:text-red-400 p-0.5"
+                                          >
+                                            <X className="w-3 h-3" />
+                                          </button>
+                                        </div>
+                                      ))
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* Workspace Root Header */}
+                                <div className="flex items-center space-x-1 px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-gray-200 bg-white/[0.02]">
+                                  <ChevronDown className="w-3 h-3 text-gray-400" />
+                                  <span className="truncate">
+                                    {projectPath ? projectPath.split('/').pop() : 'Workspace'}
+                                  </span>
+                                </div>
+
+                                <div className="py-1">
+                                  <FileTree
+                                    files={fileTree}
+                                    projectPath={projectPath}
+                                    gitChanges={gitStatus.changes}
+                                    activeFilePath={activeFilePath}
+                                    onSelectFile={handleSelectFile}
+                                    onCreateFile={(parent) => handleTriggerNewItem(parent, 'file')}
+                                    onDeleteFile={handleDeleteFile}
+                                  />
+                                </div>
+                              </div>
+                            </Panel>
+
+                            {showExplorerGraph && (
+                              <>
+                                <Separator className="h-[3px] bg-white/[0.06] hover:bg-indigo-500/50 transition-colors cursor-row-resize select-none" />
+                                <Panel defaultSize="48%" minSize="22%" className="flex flex-col overflow-hidden">
+                                  <button
+                                    onClick={() => setShowExplorerGraph(false)}
+                                    className="w-full flex items-center justify-between px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-zinc-400 bg-white/[0.02] hover:bg-white/[0.05] border-b border-white/[0.06] shrink-0"
+                                  >
+                                    <span className="flex items-center space-x-1">
+                                      <ChevronDown className="w-3 h-3 text-zinc-500" />
+                                      <span>Commit History</span>
+                                    </span>
+                                  </button>
+                                  <div className="flex-1 overflow-hidden">
+                                    <CommitGraphView
+                                      projectPath={projectPath}
+                                      gitStatus={gitStatus}
+                                      onRefresh={refreshFiles}
+                                      onSelectFile={handleSelectFile}
+                                      onPush={handleGitPush}
+                                      onOpenSourceControl={() => setActiveActivity('git')}
+                                      compact
+                                    />
+                                  </div>
+                                </Panel>
+                              </>
+                            )}
+                          </Group>
+
+                          {!showExplorerGraph && (
+                            <button
+                              onClick={() => setShowExplorerGraph(true)}
+                              className="w-full flex items-center space-x-1 px-2 py-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400 bg-white/[0.02] hover:bg-white/[0.05] border-t border-white/[0.06] shrink-0"
+                            >
+                              <ChevronRight className="w-3 h-3 text-zinc-500" />
+                              <span>Commit History</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {activeActivity === 'search' && (
+                      <div className="p-3 text-xs space-y-3">
+                        <span className="uppercase tracking-wider font-semibold text-gray-400 text-[10px]">Search</span>
+                        <input
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Search in project files..."
+                          className="w-full bg-[#090a0f] border border-white/10 focus:border-indigo-500 rounded px-2.5 py-1 text-xs text-gray-200 outline-none"
+                        />
+                        <div className="text-[11px] text-gray-500">
+                          {searchQuery ? `Searching for "${searchQuery}"...` : 'Type to search across active project files.'}
+                        </div>
+                      </div>
+                    )}
+
+                    {activeActivity === 'git' && (
+                      <div className="flex-1 overflow-hidden flex flex-col">
+                        <GitLensPanel
+                          projectPath={projectPath}
+                          gitStatus={gitStatus}
+                          onRefresh={refreshFiles}
+                          onSelectFile={handleSelectFile}
+                          onPush={handleGitPush}
+                        />
+                      </div>
+                    )}
+
+                    {activeActivity === 'docker' && (
+                      <div className="flex-1 overflow-hidden flex flex-col">
+                        <DockerPanel />
+                      </div>
+                    )}
+
+                    {activeActivity === 'extensions' && (
+                      <div className="flex-1 overflow-hidden flex flex-col">
+                        <ExtensionsPanel
+                          key={extRefreshSignal}
+                          onSelectExtension={(ext) => {
+                            setSelectedExtension(ext)
+                            setActiveEditorView('extension')
+                          }}
+                          onExtensionsUpdated={() => setExtRefreshSignal((n) => n + 1)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </Panel>
+                <Separator className="w-[3px] bg-white/[0.04] hover:bg-indigo-500/50 transition-colors cursor-col-resize select-none" />
               </>
             )}
 
-            {activeActivity === 'git' && (
-              <div className="p-3 text-xs space-y-3">
-                <span className="uppercase tracking-wider font-semibold text-gray-400">Source Control</span>
-                <div
-                  className="p-2 rounded border"
-                  style={{ backgroundColor: theme.editorBg, borderColor: theme.borderColor }}
-                >
-                  <p className="font-medium text-gray-200">Branch: {gitStatus.branch}</p>
-                  <p className="text-gray-400 mt-1">{gitStatus.modified} modified files</p>
-                </div>
-                <button
-                  onClick={handleGitPush}
-                  disabled={isPushing}
-                  className="w-full py-1.5 rounded font-medium text-white shadow"
-                  style={{ backgroundColor: theme.accentColor }}
-                >
-                  {isPushing ? 'Pushing...' : 'Commit & Push GitHub'}
-                </button>
-              </div>
-            )}
-
-            {['search', 'debug', 'extensions', 'docker'].includes(activeActivity) && (
-              <div className="p-3 text-xs text-gray-400 space-y-2">
-                <span className="uppercase tracking-wider font-semibold text-gray-300">{activeActivity}</span>
-                <p>Native macOS {activeActivity} panel active.</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Center: Monaco Editor & Terminal */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Editor Tab Bar */}
-          <div
-            className="h-8 border-b flex items-center justify-between px-2 overflow-x-auto shrink-0"
-            style={{ backgroundColor: theme.tabsBg, borderColor: theme.borderColor }}
-          >
-            <div className="flex items-center space-x-1">
-              {openTabs.map((tabPath) => (
-                <div
-                  key={tabPath}
-                  onClick={() => setActiveFilePath(tabPath)}
-                  className={`flex items-center space-x-1.5 px-3 py-1 text-xs cursor-pointer border-t-2 rounded-t ${
-                    activeFilePath === tabPath
-                      ? 'text-white font-medium'
-                      : 'border-transparent text-gray-400 hover:text-gray-200'
-                  }`}
-                  style={{
-                    backgroundColor: activeFilePath === tabPath ? theme.editorBg : 'transparent',
-                    borderTopColor: activeFilePath === tabPath ? theme.accentColor : 'transparent'
-                  }}
-                >
-                  <span>{tabPath.split('/').pop()}</span>
-                  <button
-                    onClick={(e) => handleCloseTab(tabPath, e)}
-                    className="hover:text-red-400 p-0.5"
+            {/* 2. Center: Monaco Editor & Bottom Resizable Terminal */}
+            <Panel defaultSize={showLeftSidebar ? "52%" : "68%"} minSize="30%" className="flex flex-col overflow-hidden">
+              <Group orientation="vertical">
+                {/* Monaco Editor Pane with Tabs */}
+                <Panel defaultSize={showTerminal ? "70%" : "100%"} minSize="25%" className="flex flex-col overflow-hidden">
+                  {/* Editor Tab Bar */}
+                  <div
+                    className="h-8 border-b flex items-center justify-between px-1 overflow-x-auto shrink-0"
+                    style={{ backgroundColor: theme.tabsBg, borderColor: theme.borderColor }}
                   >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
+                    <div className="flex items-center">
+                      {showWelcomeTab && (
+                        <div
+                          onClick={() => setActiveEditorView('welcome')}
+                          className={`flex items-center space-x-2 px-3 py-1.5 text-[11.5px] cursor-pointer border-r border-white/[0.05] border-t transition-colors ${
+                            activeEditorView === 'welcome'
+                              ? 'text-zinc-100 font-medium'
+                              : 'border-t-transparent text-zinc-500 hover:text-zinc-200'
+                          }`}
+                          style={{
+                            backgroundColor: activeEditorView === 'welcome' ? theme.editorBg : 'transparent',
+                            borderTopColor: activeEditorView === 'welcome' ? theme.accentColor : 'transparent'
+                          }}
+                        >
+                          <span>Start</span>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setShowWelcomeTab(false)
+                              if (activeEditorView === 'welcome') {
+                                if (activeFilePath) setActiveEditorView('file')
+                                else if (selectedExtension) setActiveEditorView('extension')
+                              }
+                            }}
+                            className="hover:text-red-400 p-0.5"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
 
-            {activeFilePath && (
-              <button
-                onClick={handleSaveActiveFile}
-                className="flex items-center space-x-1 px-2.5 py-0.5 bg-white/10 hover:bg-white/20 text-gray-300 rounded text-xs"
-                title="Save File (Cmd+S)"
-              >
-                {saveSuccess ? (
+                      {selectedExtension && (
+                        <div
+                          onClick={() => setActiveEditorView('extension')}
+                          className={`flex items-center space-x-1.5 px-3 py-1 text-xs cursor-pointer border-t-2 rounded-t ${
+                            activeEditorView === 'extension'
+                              ? 'text-white font-medium'
+                              : 'border-transparent text-gray-400 hover:text-gray-200'
+                          }`}
+                          style={{
+                            backgroundColor: activeEditorView === 'extension' ? theme.editorBg : 'transparent',
+                            borderTopColor: activeEditorView === 'extension' ? theme.accentColor : 'transparent'
+                          }}
+                        >
+                          <Blocks className="w-3 h-3 text-sky-400" />
+                          <span className="max-w-[140px] truncate">Extension: {selectedExtension.name}</span>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelectedExtension(null)
+                              if (activeEditorView === 'extension') {
+                                if (activeFilePath) setActiveEditorView('file')
+                                else if (showWelcomeTab) setActiveEditorView('welcome')
+                              }
+                            }}
+                            className="hover:text-red-400 p-0.5"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
+
+                      {openTabs.map((tabPath) => (
+                        <div
+                          key={tabPath}
+                          onClick={() => {
+                            setActiveFilePath(tabPath)
+                            setActiveEditorView('file')
+                          }}
+                          className={`flex items-center space-x-1.5 px-3 py-1 text-xs cursor-pointer border-t-2 rounded-t ${
+                            activeEditorView === 'file' && activeFilePath === tabPath
+                              ? 'text-white font-medium'
+                              : 'border-transparent text-gray-400 hover:text-gray-200'
+                          }`}
+                          style={{
+                            backgroundColor:
+                              activeEditorView === 'file' && activeFilePath === tabPath
+                                ? theme.editorBg
+                                : 'transparent',
+                            borderTopColor:
+                              activeEditorView === 'file' && activeFilePath === tabPath
+                                ? theme.accentColor
+                                : 'transparent'
+                          }}
+                        >
+                          <span>{tabPath.split('/').pop()}</span>
+                          <button
+                            onClick={(e) => handleCloseTab(tabPath, e)}
+                            className="hover:text-red-400 p-0.5"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {activeEditorView === 'file' && activeFilePath && (
+                      <button
+                        onClick={handleSaveActiveFile}
+                        className="flex items-center space-x-1 px-2.5 py-0.5 bg-white/10 hover:bg-white/20 text-gray-300 rounded text-xs"
+                        title="Save File (Cmd+S)"
+                      >
+                        {saveSuccess ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-400" />
+                            <span className="text-emerald-400">Saved</span>
+                          </>
+                        ) : (
+                          <>
+                            <Save className="w-3 h-3" />
+                            <span>Save</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Monaco Editor / Welcome / Extension Detail Canvas */}
+                  <div
+                    className="flex-1 w-full overflow-hidden transition-colors duration-200"
+                    style={{ backgroundColor: theme.editorBg }}
+                  >
+                    {activeEditorView === 'extension' && selectedExtension ? (
+                      <ExtensionDetailView
+                        extension={selectedExtension}
+                        onInstall={async (ext) => {
+                          if (window.electronAPI?.extensionsInstallMarketplace) {
+                            await window.electronAPI.extensionsInstallMarketplace(ext)
+                            setSelectedExtension({ ...ext, installed: true, enabled: true })
+                            setExtRefreshSignal((n) => n + 1)
+                          }
+                        }}
+                        onToggleEnable={async (id, enabled) => {
+                          if (window.electronAPI?.extensionsToggle) {
+                            await window.electronAPI.extensionsToggle(id, enabled)
+                            setSelectedExtension((prev) => (prev ? { ...prev, enabled } : null))
+                            setExtRefreshSignal((n) => n + 1)
+                          }
+                        }}
+                        onUninstall={async (id) => {
+                          if (window.electronAPI?.extensionsUninstall) {
+                            await window.electronAPI.extensionsUninstall(id)
+                            setSelectedExtension((prev) =>
+                              prev ? { ...prev, installed: false } : null
+                            )
+                            setExtRefreshSignal((n) => n + 1)
+                          }
+                        }}
+                        onApplyTheme={(extId) => {
+                          const lower = extId.toLowerCase()
+                          if (lower.includes('jellyfish')) setSelectedTheme('jellyfish')
+                          else if (lower.includes('tokyo')) setSelectedTheme('tokyo-night')
+                          else if (lower.includes('material-theme') || lower.includes('one-dark'))
+                            setSelectedTheme('one-dark-pro')
+                          else if (lower.includes('github')) setSelectedTheme('github-dark')
+                          else if (lower.includes('dracula')) setSelectedTheme('dracula')
+                        }}
+                        onOpenWalkthrough={() => {
+                          setShowWelcomeTab(true)
+                          setActiveEditorView('welcome')
+                        }}
+                      />
+                    ) : activeEditorView === 'welcome' && showWelcomeTab ? (
+                      <WelcomePage
+                        recentFolders={recentFolders}
+                        showOnStartup={showWelcomeOnStartup}
+                        onToggleShowOnStartup={(val) => {
+                          setShowWelcomeOnStartup(val)
+                          localStorage.setItem('omnidev_show_welcome', String(val))
+                        }}
+                        onNewFile={() => handleTriggerNewItem(projectPath, 'file')}
+                        onOpenAny={handleOpenAny}
+                        onOpenFolderPath={handleOpenFolderPath}
+                        onRemoveRecentFolder={(target) => {
+                          setRecentFolders((prev) => {
+                            const next = prev.filter((p) => p !== target)
+                            localStorage.setItem('omnidev_recent_folders', JSON.stringify(next))
+                            return next
+                          })
+                        }}
+                        onCloneRepository={handleCloneRepository}
+                        onConnectTo={() => {
+                          setShowTerminal(true)
+                          setActiveActivity('docker')
+                          setShowLeftSidebar(true)
+                        }}
+                        onOpenAgentsWindow={() => {
+                          setShowRightPane(true)
+                          setRightTab('web_ai')
+                        }}
+                        onWalkthroughAction={handleWalkthroughAction}
+                        themeName={theme.name}
+                      />
+                    ) : activeFilePath ? (
+                      <Editor
+                        height="100%"
+                        path={activeFilePath}
+                        value={fileContents[activeFilePath] || ''}
+                        onChange={(value) => {
+                          setFileContents((prev) => ({ ...prev, [activeFilePath]: value || '' }))
+                        }}
+                        theme={selectedTheme}
+                        beforeMount={(m) => {
+                          registerAllThemes(m)
+                          applyMonacoTheme(m, selectedTheme)
+                        }}
+                        options={{
+                          fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+                          fontSize: 13,
+                          automaticLayout: true,
+                          minimap: { enabled: true },
+                          scrollBeyondLastLine: false,
+                          padding: { top: 10 }
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className="h-full flex flex-col items-center justify-center space-y-3 select-none"
+                        style={{ backgroundColor: theme.editorBg }}
+                      >
+                        <Layers className="w-8 h-8 text-gray-500/70" />
+                        <p className="text-xs text-gray-400">Select or create a file in Explorer to start coding</p>
+                        <div className="flex items-center space-x-2">
+                          <span className="text-[11px] px-2 py-0.5 rounded bg-black/30 text-gray-300 border border-white/10">
+                            Theme: {theme.name}
+                          </span>
+                          <button
+                            onClick={() => {
+                              setShowWelcomeTab(true)
+                              setActiveEditorView('welcome')
+                            }}
+                            className="text-[11px] px-2.5 py-0.5 rounded bg-[#007acc]/80 hover:bg-[#007acc] text-white"
+                          >
+                            Open Welcome Page
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </Panel>
+
+                {/* Bottom Resizable Terminal Drawer */}
+                {showTerminal && (
                   <>
-                    <Check className="w-3 h-3 text-emerald-400" />
-                    <span className="text-emerald-400">Saved</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-3 h-3" />
-                    <span>Save</span>
+                    <Separator className="h-[3px] bg-white/[0.04] hover:bg-indigo-500/50 transition-colors cursor-row-resize select-none" />
+                    <Panel defaultSize="30%" minSize="15%" maxSize="60%" className="flex flex-col overflow-hidden">
+                      <TerminalPane bgColor={theme.editorBg} accentColor={theme.accentColor} />
+                    </Panel>
                   </>
                 )}
-              </button>
+              </Group>
+            </Panel>
+
+            {showRightPane && (
+              <>
+                <Separator className="w-[3px] bg-white/[0.04] hover:bg-indigo-500/50 transition-colors cursor-col-resize select-none" />
+
+                {/* 3. Right Panel: Triple Mode (Web AI Free vs Custom Chat vs Live Preview) */}
+                <Panel defaultSize="28%" minSize="20%" maxSize="50%" className="flex flex-col overflow-hidden">
+                  <div
+                    className="h-full flex flex-col shrink-0 overflow-hidden"
+                    style={{ backgroundColor: theme.sideBarBg }}
+                  >
+                    {/* Clean Hairline Segmented Mode Switcher */}
+                    <div
+                      className="h-9 border-b flex items-center justify-between px-2 shrink-0"
+                      style={{ backgroundColor: theme.titleBarBg, borderColor: theme.borderColor }}
+                    >
+                      <div className="flex items-center space-x-0.5 w-full bg-black/25 p-0.5 rounded-md border border-white/[0.06]">
+                        <button
+                          onClick={() => setRightTab('web_ai')}
+                          className={`flex-1 flex items-center justify-center space-x-1.5 px-2 py-1 text-[11px] rounded font-medium transition-colors ${
+                            rightTab === 'web_ai'
+                              ? 'bg-white/[0.1] text-zinc-100 border border-white/[0.08]'
+                              : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent'
+                          }`}
+                          title="Gemini, ChatGPT, Claude Web Workspace"
+                        >
+                          <Globe className="w-3 h-3" />
+                          <span>Web AI</span>
+                        </button>
+
+                        <button
+                          onClick={() => setRightTab('chat')}
+                          className={`flex-1 flex items-center justify-center space-x-1.5 px-2 py-1 text-[11px] rounded font-medium transition-colors ${
+                            rightTab === 'chat'
+                              ? 'bg-white/[0.1] text-zinc-100 border border-white/[0.08]'
+                              : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent'
+                          }`}
+                        >
+                          <Code2 className="w-3 h-3" />
+                          <span>API Chat</span>
+                        </button>
+
+                        <button
+                          onClick={() => setRightTab('preview')}
+                          className={`flex-1 flex items-center justify-center space-x-1.5 px-2 py-1 text-[11px] rounded font-medium transition-colors ${
+                            rightTab === 'preview'
+                              ? 'bg-white/[0.1] text-zinc-100 border border-white/[0.08]'
+                              : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04] border border-transparent'
+                          }`}
+                        >
+                          <Eye className="w-3 h-3" />
+                          <span>Preview</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Right Content */}
+                    <div className="flex-1 overflow-hidden">
+                      {rightTab === 'web_ai' ? (
+                        <WebAIPane />
+                      ) : rightTab === 'chat' ? (
+                        <ChatSidebar
+                          activeFilePath={activeFilePath}
+                          activeFileContent={activeFilePath ? fileContents[activeFilePath] || '' : ''}
+                          projectPath={projectPath}
+                          onApplyCodeToFile={(code) => {
+                            if (activeFilePath) {
+                              setFileContents((prev) => ({ ...prev, [activeFilePath]: code }))
+                            }
+                          }}
+                          onOpenDiffReview={(proposed) => {
+                            setDiffModal({ isOpen: true, proposedContent: proposed })
+                          }}
+                        />
+                      ) : (
+                        <LivePreview detectedUrl={detectedUrl} />
+                      )}
+                    </div>
+                  </div>
+                </Panel>
+              </>
             )}
-          </div>
-
-          {/* Monaco Editor Pane */}
-          <div
-            className="flex-1 w-full overflow-hidden transition-colors duration-200"
-            style={{ backgroundColor: theme.editorBg }}
-          >
-            {activeFilePath ? (
-              <Editor
-                height="100%"
-                path={activeFilePath}
-                value={fileContents[activeFilePath] || ''}
-                onChange={(value) => {
-                  setFileContents((prev) => ({ ...prev, [activeFilePath]: value || '' }))
-                }}
-                theme={selectedTheme}
-                beforeMount={(m) => {
-                  registerAllThemes(m)
-                  applyMonacoTheme(m, selectedTheme)
-                }}
-                options={{
-                  fontFamily: 'Menlo, Monaco, "Courier New", monospace',
-                  fontSize: 13,
-                  automaticLayout: true,
-                  minimap: { enabled: true },
-                  scrollBeyondLastLine: false,
-                  padding: { top: 10 }
-                }}
-              />
-            ) : (
-              <div
-                className="h-full flex flex-col items-center justify-center space-y-2 select-none"
-                style={{ backgroundColor: theme.editorBg }}
-              >
-                <Layers className="w-8 h-8 text-gray-500/70" />
-                <p className="text-xs text-gray-400">Select or create a file in Explorer to start coding</p>
-                <span className="text-[11px] px-2 py-0.5 rounded bg-black/30 text-gray-300 border border-white/10">
-                  Theme: {theme.name}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Bottom macOS Terminal */}
-          {showTerminal && (
-            <div className="h-56">
-              <TerminalPane />
-            </div>
-          )}
-        </div>
-
-        {/* Right Panel: Triple Mode (Web AI Free vs Custom Chat vs Live Preview) */}
-        <div
-          className="w-[480px] border-l flex flex-col shrink-0"
-          style={{ backgroundColor: theme.sideBarBg, borderColor: theme.borderColor }}
-        >
-          {/* Right Mode Toggle */}
-          <div
-            className="h-8 border-b flex items-center justify-around px-2"
-            style={{ backgroundColor: theme.titleBarBg, borderColor: theme.borderColor }}
-          >
-            <button
-              onClick={() => setRightTab('web_ai')}
-              className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
-                rightTab === 'web_ai'
-                  ? 'text-white shadow'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-              style={{ backgroundColor: rightTab === 'web_ai' ? theme.accentColor : 'transparent' }}
-              title="Use Free Gemini, ChatGPT, Claude in Web View (No API Key Required!)"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Web AI (Free)</span>
-            </button>
-
-            <button
-              onClick={() => setRightTab('chat')}
-              className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
-                rightTab === 'chat'
-                  ? 'text-white shadow'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-              style={{ backgroundColor: rightTab === 'chat' ? theme.accentColor : 'transparent' }}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>API Chat</span>
-            </button>
-
-            <button
-              onClick={() => setRightTab('preview')}
-              className={`flex items-center space-x-1.5 px-3 py-1 text-xs rounded font-medium ${
-                rightTab === 'preview'
-                  ? 'text-white shadow'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-              style={{ backgroundColor: rightTab === 'preview' ? theme.accentColor : 'transparent' }}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>Live Preview</span>
-            </button>
-          </div>
-
-          {/* Right Content */}
-          <div className="flex-1 overflow-hidden">
-            {rightTab === 'web_ai' ? (
-              <WebAIPane />
-            ) : rightTab === 'chat' ? (
-              <ChatSidebar
-                activeFilePath={activeFilePath}
-                activeFileContent={activeFilePath ? fileContents[activeFilePath] || '' : ''}
-                projectPath={projectPath}
-                onApplyCodeToFile={(code) => {
-                  if (activeFilePath) {
-                    setFileContents((prev) => ({ ...prev, [activeFilePath]: code }))
-                  }
-                }}
-                onOpenDiffReview={(proposed) => {
-                  setDiffModal({ isOpen: true, proposedContent: proposed })
-                }}
-              />
-            ) : (
-              <LivePreview detectedUrl={detectedUrl} />
-            )}
-          </div>
+          </Group>
         </div>
       </div>
 
+      {/* 3. QUIET PRECISION BOTTOM STATUS BAR */}
+      <div
+        className="h-6 border-t flex items-center justify-between px-3 text-[11px] select-none shrink-0 text-zinc-400 tabular-nums"
+        style={{ backgroundColor: theme.statusBarBg, borderColor: theme.borderColor }}
+      >
+        {/* Left Status Bar Items */}
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={() => {
+              setShowWelcomeTab(true)
+              setActiveEditorView('welcome')
+            }}
+            className="flex items-center space-x-1.5 pr-2.5 h-6 border-r border-white/[0.06] text-zinc-300 font-medium hover:text-white transition-colors"
+            title="Open Start Page & Guides"
+          >
+            <Code2 className="w-3 h-3 text-zinc-400" />
+            <span>OmniDev</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveActivity('git')
+              setShowLeftSidebar(true)
+            }}
+            className="flex items-center space-x-1 hover:text-zinc-200 transition-colors"
+            title="Open Source Control"
+          >
+            <GitBranch className="w-3 h-3 text-zinc-400" />
+            <span>{gitStatus.branch}</span>
+            {gitStatus.modified > 0 && (
+              <span className="text-zinc-500">*{gitStatus.modified}</span>
+            )}
+          </button>
+
+          <div className="hidden sm:flex items-center space-x-2 text-gray-400">
+            <span className="flex items-center space-x-1">
+              <AlertCircle className="w-3 h-3" />
+              <span>0</span>
+            </span>
+            <span className="flex items-center space-x-1">
+              <AlertTriangle className="w-3 h-3" />
+              <span>0</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Right Status Bar Items */}
+        <div className="flex items-center space-x-3 text-gray-400">
+          {detectedUrl && (
+            <button
+              onClick={() => {
+                setShowRightPane(true)
+                setRightTab('preview')
+              }}
+              className="flex items-center space-x-1 text-emerald-400 hover:text-emerald-300"
+              title={`Open ${detectedUrl} in Live Preview`}
+            >
+              <Radio className="w-3 h-3 animate-pulse" />
+              <span>Go Live ({detectedUrl.split(':').pop()})</span>
+            </button>
+          )}
+
+          {activeEditorView === 'file' && activeFilePath && (
+            <>
+              <span className="hidden md:inline">UTF-8</span>
+              <span className="text-gray-300">{getLanguageDisplay(activeFilePath)}</span>
+            </>
+          )}
+
+          <button
+            onClick={() => handleCheckForUpdates(true)}
+            className={`flex items-center space-x-1 transition-colors font-mono text-[10.5px] ${
+              updateState.status === 'ready' || updateState.status === 'available'
+                ? 'text-sky-400 hover:text-sky-300'
+                : 'text-zinc-500 hover:text-zinc-200'
+            }`}
+            title="Check for Updates (VS Code / Antigravity Updater)"
+          >
+            <RotateCw className={`w-3 h-3 ${updateState.status === 'checking' ? 'animate-spin' : ''}`} />
+            <span>
+              {updateState.status === 'ready'
+                ? `Restart to Update (v${updateState.latestVersion})`
+                : updateState.status === 'available'
+                ? `Update v${updateState.latestVersion}`
+                : updateState.status === 'downloading'
+                ? `Updating ${updateState.percent}%`
+                : `v${appVersion}`}
+            </span>
+          </button>
+
+          <button
+            onClick={() => setCommandPalette({ isOpen: true, mode: 'commands' })}
+            className="flex items-center space-x-1 hover:text-zinc-200 transition-colors"
+            title="Open Command Palette (⌘⇧P)"
+          >
+            <Palette className="w-3 h-3 text-zinc-400" />
+            <span>{theme.name}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* VS CODE / ANTIGRAVITY FLOATING UPDATE NOTIFICATION */}
+      {showUpdateToast && (
+        <div className="fixed bottom-8 right-3 z-40 w-80 rounded-lg border border-white/10 bg-[#12141a]/95 backdrop-blur-md shadow-2xl p-3 text-xs text-zinc-200 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <ArrowDownToLine className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span className="font-medium text-zinc-100">OmniDev Studio Update</span>
+            </div>
+            <button
+              onClick={() => setShowUpdateToast(false)}
+              className="text-zinc-500 hover:text-zinc-200 p-0.5 rounded"
+              title="Dismiss"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <p className="text-[11.5px] text-zinc-400 leading-snug">
+            {updateState.message || `Checking current build v${appVersion}...`}
+          </p>
+
+          {(updateState.status === 'downloading' || updateState.status === 'extracting') && (
+            <div className="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+              <div
+                className="h-full bg-[#4c8bf5] transition-all duration-200"
+                style={{ width: `${updateState.percent}%` }}
+              />
+            </div>
+          )}
+
+          {(updateState.status === 'available' || updateState.status === 'ready') && (
+            <div className="flex items-center justify-end space-x-2 pt-0.5">
+              {updateState.releaseUrl && (
+                <button
+                  onClick={() => window.open(updateState.releaseUrl, '_blank')}
+                  className="px-2.5 py-1 rounded text-[11px] text-zinc-300 hover:text-white bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08]"
+                >
+                  Release Notes
+                </button>
+              )}
+              <button
+                onClick={handleDownloadAndApplyUpdate}
+                className="px-2.5 py-1 rounded text-[11px] font-medium text-white bg-[#2563eb] hover:bg-[#1d4ed8]"
+              >
+                {updateState.status === 'ready'
+                  ? 'Restart to Update'
+                  : updateState.canSelfUpdate
+                  ? 'Download & Update'
+                  : 'Download Update'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Modals */}
-      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      <CommandPalette
+        isOpen={commandPalette.isOpen}
+        initialMode={commandPalette.mode}
+        onClose={() => setCommandPalette({ ...commandPalette, isOpen: false })}
+        fileTree={fileTree}
+        projectPath={projectPath}
+        themes={POPULAR_THEMES}
+        currentThemeId={selectedTheme}
+        onSelectFile={handleSelectFile}
+        onSelectTheme={(id) => {
+          setSelectedTheme(id)
+          if (monaco) applyMonacoTheme(monaco, id)
+        }}
+        onToggleSidebar={() => setShowLeftSidebar((s) => !s)}
+        onToggleTerminal={() => setShowTerminal((s) => !s)}
+        onToggleRightPane={() => setShowRightPane((s) => !s)}
+        onOpenWelcome={() => {
+          setShowWelcomeTab(true)
+          setActiveEditorView('welcome')
+        }}
+        onSwitchActivity={(act) => {
+          setActiveActivity(act)
+          setShowLeftSidebar(true)
+        }}
+        onSwitchRightTab={(tab) => {
+          setShowRightPane(true)
+          setRightTab(tab)
+        }}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        onCheckUpdates={() => handleCheckForUpdates(true)}
+      />
+
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        appVersion={appVersion}
+        onCheckUpdates={() => {
+          setIsSettingsOpen(false)
+          handleCheckForUpdates(true)
+        }}
+      />
 
       {/* In-App Modal for Creating Files / Folders */}
       <NewItemModal

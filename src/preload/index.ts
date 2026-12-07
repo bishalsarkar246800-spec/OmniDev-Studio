@@ -7,6 +7,33 @@ export interface FileItem {
   children?: FileItem[]
 }
 
+export interface VSCodeExtensionItem {
+  id: string
+  name: string
+  publisher: string
+  publisherId?: string
+  verified?: boolean
+  description: string
+  version: string
+  categories?: string[]
+  iconUrl?: string | null
+  packCount?: number
+  activationMs?: number
+  downloadCount?: number
+  rating?: number
+  installed?: boolean
+  enabled?: boolean
+  recommended?: boolean
+  readme?: string
+  walkthroughs?: {
+    id: string
+    title: string
+    description: string
+    steps: { id: string; title: string; description: string }[]
+  }[]
+  source?: string
+}
+
 export interface ElectronAPI {
   // Window controls
   minimize: () => void
@@ -15,6 +42,7 @@ export interface ElectronAPI {
 
   // File System Operations
   openFolderDialog: () => Promise<string | null>
+  openAnyDialog: () => Promise<{ path: string; isDirectory: boolean } | null>
   readDirectory: (dirPath: string) => Promise<FileItem[]>
   readFile: (filePath: string) => Promise<string>
   writeFile: (filePath: string, content: string) => Promise<boolean>
@@ -30,11 +58,79 @@ export interface ElectronAPI {
   terminalKill: (id: string) => void
   onTerminalData: (callback: (id: string, data: string) => void) => () => void
 
-  // Git & GitHub
-  gitGetStatus: (projectPath: string) => Promise<{ branch: string; modified: number; files: string[] }>
-  gitCommit: (projectPath: string, message: string) => Promise<boolean>
+  // Git & GitLens
+  gitGetStatus: (projectPath: string) => Promise<{
+    branch: string
+    modified: number
+    files: string[]
+    hasRemote: boolean
+    changes: {
+      path: string
+      status: string
+      indexStatus: string
+      worktreeStatus: string
+      staged: boolean
+      unstaged: boolean
+    }[]
+    stats: {
+      additions: number
+      deletions: number
+      changedFilesCount: number
+    }
+  }>
+  gitGetHistory: (projectPath: string) => Promise<
+    {
+      hash: string
+      shortHash: string
+      author: string
+      email: string
+      date: string
+      relativeDate: string
+      message: string
+      refs: string[]
+      parents: string[]
+    }[]
+  >
+  gitGetCommitDetails: (
+    projectPath: string,
+    hash: string
+  ) => Promise<{ body: string; files: { status: string; path: string }[] }>
+  gitStageFile: (projectPath: string, filePath: string) => Promise<boolean>
+  gitUnstageFile: (projectPath: string, filePath: string) => Promise<boolean>
+  gitStageAll: (projectPath: string) => Promise<boolean>
+  gitUnstageAll: (projectPath: string) => Promise<boolean>
+  gitDiscardFile: (projectPath: string, filePath: string, isUntracked: boolean) => Promise<boolean>
+  gitStash: (projectPath: string) => Promise<{ success: boolean; message: string }>
+  gitCommit: (
+    projectPath: string,
+    message: string,
+    options?: { amend?: boolean }
+  ) => Promise<boolean>
   gitPush: (projectPath: string) => Promise<{ success: boolean; output: string }>
   gitGenerateCommitMessage: (projectPath: string) => Promise<string>
+  gitClone: (
+    repoUrl: string,
+    targetParentDir: string
+  ) => Promise<{ success: boolean; path?: string; error?: string }>
+
+  // Extensions (Local VS Code + VSIX + Open-VSX Marketplace)
+  extensionsListInstalled: () => Promise<VSCodeExtensionItem[]>
+  extensionsInstallVsix: () => Promise<{
+    success: boolean
+    canceled?: boolean
+    error?: string
+    extension?: VSCodeExtensionItem
+  }>
+  extensionsSearchMarketplace: (
+    query: string
+  ) => Promise<{ items: VSCodeExtensionItem[]; offline: boolean }>
+  extensionsInstallMarketplace: (ext: VSCodeExtensionItem) => Promise<boolean>
+  extensionsToggle: (id: string, enabled: boolean) => Promise<boolean>
+  extensionsUninstall: (id: string) => Promise<boolean>
+
+  // Docker
+  dockerGetContainers: () => Promise<{ error?: string; containers?: any[] }>
+  dockerAction: (action: 'start' | 'stop' | 'rm', containerId: string) => Promise<{ success: boolean; error?: string }>
 
   // Safe Storage (Encrypted Settings)
   saveApiKey: (provider: string, key: string) => Promise<boolean>
@@ -55,6 +151,41 @@ export interface ElectronAPI {
 
   // Local URL detection event
   onLocalUrlDetected: (callback: (url: string) => void) => () => void
+
+  // In-App Auto-Updater (VS Code / Antigravity style)
+  getAppVersion: () => Promise<string>
+  checkUpdate: () => Promise<{
+    ok: boolean
+    source?: string
+    hasUpdate: boolean
+    currentVersion: string
+    latestVersion: string
+    releaseTitle?: string
+    releaseUrl?: string
+    releaseNotes?: string
+    directZipUrl?: string | null
+    downloadUrl?: string | null
+    canSelfUpdate?: boolean
+    error?: string | null
+  }>
+  startUpdate: (downloadUrl: string, version: string) => Promise<{ ok: boolean; message: string }>
+  getUpdateStatus: () => Promise<{
+    status: 'idle' | 'downloading' | 'extracting' | 'ready' | 'error'
+    percent: number
+    message: string
+    version: string
+    ready: boolean
+  }>
+  applyUpdateAndRestart: () => Promise<{ ok: boolean; message: string }>
+  onUpdateStatus: (
+    callback: (st: {
+      status: 'idle' | 'downloading' | 'extracting' | 'ready' | 'error'
+      percent: number
+      message: string
+      version: string
+      ready: boolean
+    }) => void
+  ) => () => void
 }
 
 const api: ElectronAPI = {
@@ -63,6 +194,7 @@ const api: ElectronAPI = {
   close: () => ipcRenderer.send('window:close'),
 
   openFolderDialog: () => ipcRenderer.invoke('fs:openFolderDialog'),
+  openAnyDialog: () => ipcRenderer.invoke('fs:openAnyDialog'),
   readDirectory: (dirPath: string) => ipcRenderer.invoke('fs:readDirectory', dirPath),
   readFile: (filePath: string) => ipcRenderer.invoke('fs:readFile', filePath),
   writeFile: (filePath: string, content: string) => ipcRenderer.invoke('fs:writeFile', filePath, content),
@@ -82,9 +214,29 @@ const api: ElectronAPI = {
   },
 
   gitGetStatus: (projectPath) => ipcRenderer.invoke('git:getStatus', projectPath),
-  gitCommit: (projectPath, message) => ipcRenderer.invoke('git:commit', projectPath, message),
+  gitGetHistory: (projectPath) => ipcRenderer.invoke('git:getHistory', projectPath),
+  gitGetCommitDetails: (projectPath, hash) => ipcRenderer.invoke('git:getCommitDetails', projectPath, hash),
+  gitStageFile: (projectPath, filePath) => ipcRenderer.invoke('git:stageFile', projectPath, filePath),
+  gitUnstageFile: (projectPath, filePath) => ipcRenderer.invoke('git:unstageFile', projectPath, filePath),
+  gitStageAll: (projectPath) => ipcRenderer.invoke('git:stageAll', projectPath),
+  gitUnstageAll: (projectPath) => ipcRenderer.invoke('git:unstageAll', projectPath),
+  gitDiscardFile: (projectPath, filePath, isUntracked) =>
+    ipcRenderer.invoke('git:discardFile', projectPath, filePath, isUntracked),
+  gitStash: (projectPath) => ipcRenderer.invoke('git:stash', projectPath),
+  gitCommit: (projectPath, message, options) => ipcRenderer.invoke('git:commit', projectPath, message, options),
   gitPush: (projectPath) => ipcRenderer.invoke('git:push', projectPath),
   gitGenerateCommitMessage: (projectPath) => ipcRenderer.invoke('git:generateCommitMessage', projectPath),
+  gitClone: (repoUrl, targetParentDir) => ipcRenderer.invoke('git:clone', repoUrl, targetParentDir),
+
+  extensionsListInstalled: () => ipcRenderer.invoke('extensions:listInstalled'),
+  extensionsInstallVsix: () => ipcRenderer.invoke('extensions:installVsix'),
+  extensionsSearchMarketplace: (query) => ipcRenderer.invoke('extensions:searchMarketplace', query),
+  extensionsInstallMarketplace: (ext) => ipcRenderer.invoke('extensions:installMarketplace', ext),
+  extensionsToggle: (id, enabled) => ipcRenderer.invoke('extensions:toggle', id, enabled),
+  extensionsUninstall: (id) => ipcRenderer.invoke('extensions:uninstall', id),
+
+  dockerGetContainers: () => ipcRenderer.invoke('docker:getContainers'),
+  dockerAction: (action, containerId) => ipcRenderer.invoke('docker:action', { action, containerId }),
 
   saveApiKey: (provider, key) => ipcRenderer.invoke('settings:saveApiKey', provider, key),
   getApiKey: (provider) => ipcRenderer.invoke('settings:getApiKey', provider),
@@ -126,6 +278,17 @@ const api: ElectronAPI = {
     const handler = (_event: any, url: string) => callback(url)
     ipcRenderer.on('terminal:urlDetected', handler)
     return () => ipcRenderer.removeListener('terminal:urlDetected', handler)
+  },
+
+  getAppVersion: () => ipcRenderer.invoke('app:getVersion'),
+  checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
+  startUpdate: (downloadUrl, version) => ipcRenderer.invoke('app:startUpdate', downloadUrl, version),
+  getUpdateStatus: () => ipcRenderer.invoke('app:getUpdateStatus'),
+  applyUpdateAndRestart: () => ipcRenderer.invoke('app:applyUpdateAndRestart'),
+  onUpdateStatus: (callback) => {
+    const handler = (_event: any, st: any) => callback(st)
+    ipcRenderer.on('app:updaterStatus', handler)
+    return () => ipcRenderer.removeListener('app:updaterStatus', handler)
   }
 }
 

@@ -3,24 +3,26 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import '@xterm/xterm/css/xterm.css'
-import { Plus, X, Terminal as TerminalIcon } from 'lucide-react'
+import { Plus, X, Terminal as TerminalIcon, Trash2 } from 'lucide-react'
 
 interface TerminalTab {
   id: string
   name: string
 }
 
-export const TerminalPane: React.FC = () => {
+export const TerminalPane: React.FC<{
+  bgColor?: string
+  accentColor?: string
+}> = ({ bgColor = '#090a0f', accentColor = '#6366f1' }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const [tabs, setTabs] = useState<TerminalTab[]>([])
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
-  
   const terminalInstances = useRef<Map<string, { term: Terminal; fit: FitAddon }>>(new Map())
 
   const createNewTab = async () => {
     if (!window.electronAPI) return
     const id = await window.electronAPI.terminalCreate({ cols: 80, rows: 20 })
-    const newTab: TerminalTab = { id, name: `zsh (${tabs.length + 1})` }
+    const newTab: TerminalTab = { id, name: 'zsh' }
     setTabs((prev) => [...prev, newTab])
     setActiveTabId(id)
   }
@@ -40,6 +42,12 @@ export const TerminalPane: React.FC = () => {
     })
   }
 
+  const clearActive = () => {
+    if (!activeTabId) return
+    const inst = terminalInstances.current.get(activeTabId)
+    inst?.term.clear()
+  }
+
   useEffect(() => {
     if (tabs.length === 0) {
       createNewTab()
@@ -49,7 +57,6 @@ export const TerminalPane: React.FC = () => {
   useEffect(() => {
     if (!activeTabId || !containerRef.current) return
 
-    // Hide all existing terminals
     terminalInstances.current.forEach((instance) => {
       if (instance.term.element) {
         instance.term.element.style.display = 'none'
@@ -59,9 +66,9 @@ export const TerminalPane: React.FC = () => {
     if (!terminalInstances.current.has(activeTabId)) {
       const term = new Terminal({
         theme: {
-          background: '#090a0f',
-          foreground: '#f3f4f6',
-          cursor: '#6366f1',
+          background: bgColor,
+          foreground: '#e5e7eb',
+          cursor: accentColor,
           black: '#1f242f',
           red: '#f87171',
           green: '#4ade80',
@@ -106,35 +113,69 @@ export const TerminalPane: React.FC = () => {
     const handleResize = () => {
       const instance = terminalInstances.current.get(activeTabId)
       if (instance) {
-        instance.fit.fit()
-        window.electronAPI?.terminalResize(activeTabId, instance.term.cols, instance.term.rows)
+        try {
+          instance.fit.fit()
+          window.electronAPI?.terminalResize(activeTabId, instance.term.cols, instance.term.rows)
+        } catch {}
       }
     }
+
+    const observer = new ResizeObserver(() => handleResize())
+    observer.observe(containerRef.current)
     window.addEventListener('resize', handleResize)
 
     return () => {
       removeListener?.()
+      observer.disconnect()
       window.removeEventListener('resize', handleResize)
     }
   }, [activeTabId])
 
+  // Sync terminal background/cursor when active theme changes
+  useEffect(() => {
+    terminalInstances.current.forEach(({ term }) => {
+      term.options.theme = {
+        ...term.options.theme,
+        background: bgColor,
+        cursor: accentColor
+      }
+    })
+  }, [bgColor, accentColor])
+
   return (
-    <div className="flex flex-col h-full w-full bg-[#090a0f] border-t border-[#1e2430]">
-      {/* Terminal tab bar */}
-      <div className="flex items-center justify-between px-3 py-1 bg-[#0e1117] border-b border-[#1e2430]">
+    <div
+      className="flex flex-col h-full w-full border-t border-white/[0.08]"
+      style={{ backgroundColor: bgColor }}
+    >
+      {/* Sleek VS Code Terminal Header */}
+      <div className="flex items-center justify-between px-3 h-8 border-b border-white/[0.06] bg-black/20 shrink-0 select-none">
+        <div className="flex items-center space-x-4 text-[10.5px] uppercase tracking-wider font-semibold">
+          <span className="text-gray-500 hidden sm:inline">Problems</span>
+          <span className="text-gray-500 hidden sm:inline">Output</span>
+          <span
+            className="text-gray-100 py-1.5 border-b-2"
+            style={{ borderBottomColor: accentColor }}
+          >
+            Terminal
+          </span>
+        </div>
+
         <div className="flex items-center space-x-1 overflow-x-auto">
-          {tabs.map((tab) => (
+          {tabs.map((tab, idx) => (
             <div
               key={tab.id}
               onClick={() => setActiveTabId(tab.id)}
-              className={`flex items-center space-x-1.5 px-2.5 py-1 text-xs cursor-pointer rounded-t ${
+              className={`flex items-center space-x-1.5 px-2 py-0.5 text-[11px] cursor-pointer rounded transition-colors ${
                 activeTabId === tab.id
-                  ? 'bg-[#090a0f] text-indigo-400 font-medium border-t-2 border-indigo-500'
-                  : 'text-gray-400 hover:text-gray-200 hover:bg-[#161a23]'
+                  ? 'bg-white/10 text-white font-medium'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-white/[0.05]'
               }`}
             >
-              <TerminalIcon className="w-3 h-3" />
-              <span>{tab.name}</span>
+              <TerminalIcon className="w-3 h-3" style={{ color: accentColor }} />
+              <span>
+                {tab.name}
+                {tabs.length > 1 ? ` ${idx + 1}` : ''}
+              </span>
               {tabs.length > 1 && (
                 <button onClick={(e) => closeTab(tab.id, e)} className="hover:text-red-400">
                   <X className="w-3 h-3" />
@@ -144,16 +185,23 @@ export const TerminalPane: React.FC = () => {
           ))}
           <button
             onClick={createNewTab}
-            title="New Terminal Tab"
-            className="p-1 hover:text-white text-gray-400 hover:bg-[#1e2430] rounded transition-colors"
+            title="New Terminal"
+            className="p-1 hover:text-white text-gray-400 hover:bg-white/10 rounded transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={clearActive}
+            title="Clear Terminal"
+            className="p-1 hover:text-white text-gray-400 hover:bg-white/10 rounded transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Terminal Canvas */}
-      <div ref={containerRef} className="flex-1 w-full overflow-hidden p-2" />
+      {/* Real pty xterm.js Canvas */}
+      <div ref={containerRef} className="flex-1 w-full overflow-hidden p-1.5" />
     </div>
   )
 }

@@ -1,12 +1,19 @@
 import React, { useState, useEffect } from 'react'
-import { X, Key, ShieldCheck, Check } from 'lucide-react'
+import { X, Key, ShieldCheck, Check, RotateCw } from 'lucide-react'
 
 interface SettingsModalProps {
   isOpen: boolean
   onClose: () => void
+  appVersion?: string
+  onCheckUpdates?: () => void
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  isOpen,
+  onClose,
+  appVersion = '1.1.0',
+  onCheckUpdates
+}) => {
   const [keys, setKeys] = useState<{ [provider: string]: string }>({
     gemini: '',
     openai: '',
@@ -40,14 +47,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-[#0e1117] border border-[#1e2430] w-full max-w-md rounded-lg shadow-2xl overflow-hidden flex flex-col">
+      <div className="bg-[#12141a] border border-white/10 w-full max-w-md rounded-lg shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#1e2430]">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.07]">
           <div className="flex items-center space-x-2">
-            <Key className="w-4 h-4 text-indigo-400" />
-            <h3 className="text-sm font-semibold text-gray-200">AI Provider Settings (BYOK)</h3>
+            <Key className="w-3.5 h-3.5 text-zinc-400" />
+            <h3 className="text-xs font-semibold text-zinc-100">Settings &amp; API Keys</h3>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-white">
+          <button onClick={onClose} className="text-zinc-400 hover:text-white">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -95,18 +102,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
             </div>
           ))}
 
-          {/* Local Ollama Info */}
-          <div className="pt-2 border-t border-[#1e2430] text-gray-400">
-            <p className="font-medium text-gray-300 mb-1">Local Ollama</p>
-            <p>Automatically connected via <code>http://localhost:11434</code> (zero API key required).</p>
+          {/* Local Ollama & Updates */}
+          <div className="pt-2 border-t border-white/[0.07] text-zinc-400 space-y-2">
+            <div>
+              <p className="font-medium text-zinc-200 mb-0.5">Local Ollama</p>
+              <p>Automatically connected via <code>http://localhost:11434</code> (zero API key required).</p>
+            </div>
+            <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between">
+              <div>
+                <p className="font-medium text-zinc-200">OmniDev Studio</p>
+                <p className="text-[11px] text-zinc-500 font-mono">Current version: v{appVersion}</p>
+              </div>
+              {onCheckUpdates && (
+                <button
+                  onClick={onCheckUpdates}
+                  className="flex items-center space-x-1.5 px-2.5 py-1 bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.08] text-zinc-200 rounded text-[11px] font-medium transition-colors"
+                >
+                  <RotateCw className="w-3 h-3" />
+                  <span>Check for Updates</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2.5 bg-[#090a0f] border-t border-[#1e2430] flex justify-end">
+        <div className="px-4 py-2.5 bg-[#0d0f13] border-t border-white/[0.07] flex justify-end">
           <button
             onClick={onClose}
-            className="px-3 py-1 bg-[#1e2430] hover:bg-[#283142] text-gray-200 rounded text-xs font-medium"
+            className="px-3 py-1 bg-white/[0.07] hover:bg-white/[0.12] text-zinc-200 rounded text-xs font-medium"
           >
             Done
           </button>
