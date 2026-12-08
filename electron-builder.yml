@@ -27,8 +27,10 @@ mac:
   gatekeeperAssess: false
   icon: build/icon.png
   darkModeSupport: true
+  artifactName: OmniDev-Studio-${version}-${arch}-mac.${ext}
 
 dmg:
+  artifactName: OmniDev-Studio-${version}-${arch}.${ext}
   contents:
     - x: 130
       y: 220
