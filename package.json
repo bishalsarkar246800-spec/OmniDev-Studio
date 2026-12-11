@@ -17,7 +17,8 @@
     "build": "npm run typecheck && electron-vite build",
     "postinstall": "electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir -c.electronDist=node_modules/electron/dist",
-    "build:mac": "npm run build && electron-builder --mac -c.electronDist=node_modules/electron/dist"
+    "build:mac": "npm run build && electron-builder --mac -c.electronDist=node_modules/electron/dist",
+    "release:mac": "bash scripts/release-mac.sh"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.1",
