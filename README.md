@@ -72,9 +72,18 @@ OmniDev-Studio/
 
 ## Install & Auto-Updates (macOS DMG)
 
-Download `OmniDev-Studio-<version>-arm64.dmg` from [GitHub Releases](https://github.com/bishalsarkar246800-spec/OmniDev-Studio/releases/latest) and drag **OmniDev Studio.app** into **Applications**.
+Download `OmniDev-Studio-<version>-arm64.dmg` from [GitHub Releases](https://github.com/bishalsarkar246800-spec/omnidev-studio/releases/latest) and drag **OmniDev Studio.app** into **Applications**.
 
-Once installed, OmniDev Studio automatically checks GitHub Releases on launch and periodically in the background. Whenever a newer release is published, a **Download Update** button appears in the top bar (and bottom-right prompt) for one-click in-place updates.
+Once installed in `/Applications`, OmniDev Studio automatically checks GitHub Releases on launch (after 2s), every 30 minutes, on window focus (every 15m), or manually via **OmniDev Studio → Check for Updates...**. Whenever a newer release is published, a **Download Update** button appears in the top bar (and bottom-right toast) to download the verified `-arm64-mac.zip`, replace the app bundle in place, and restart automatically.
+
+### Publishing an Update (For Maintainers)
+
+- **One-command local release (macOS Apple Silicon):**
+  ```bash
+  npm run release:mac -- 1.2.1
+  ```
+  Bumps `package.json`, builds the production bundle, packages `.dmg` + OTA `.zip`, pushes `main` and tag `v1.2.1`, and publishes the GitHub Release.
+- **Automated GitHub Actions release:** Push a semver tag (`git tag v1.2.1 && git push origin v1.2.1`) and `.github/workflows/release-mac.yml` builds and publishes both `.dmg` and `.zip` automatically.
 
 ---
 
