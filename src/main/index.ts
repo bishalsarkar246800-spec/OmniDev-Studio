@@ -1133,7 +1133,7 @@ ipcMain.handle('extensions:uninstall', async (_event, id: string) => {
 // VS CODE / ANTIGRAVITY-STYLE IN-APP AUTO-UPDATER (GitHub Releases + Zip-Slip)
 // ============================================================================
 
-const OMNIDEV_GITHUB_REPO = 'bishalsarkar246800-spec/OmniDev-Studio'
+const OMNIDEV_GITHUB_REPO = 'bishalsarkar246800-spec/omnidev-studio'
 
 interface UpdaterState {
   status: 'idle' | 'downloading' | 'extracting' | 'ready' | 'error'
