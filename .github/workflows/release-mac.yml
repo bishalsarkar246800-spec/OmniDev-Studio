@@ -1,0 +1,61 @@
+name: Release macOS DMG & OTA Update
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-macos-arm64:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and build Electron bundle
+        run: npm run build
+
+      - name: Package macOS Apple Silicon app bundle
+        run: npx electron-builder --mac dir --arm64 -c.electronDist=node_modules/electron/dist
+
+      - name: Create OTA ZIP and macOS DMG artifacts
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          ZIP_NAME="OmniDev-Studio-${VERSION}-arm64-mac.zip"
+          DMG_NAME="OmniDev-Studio-${VERSION}-arm64.dmg"
+
+          ditto -c -k --sequesterRsrc --keepParent "dist/mac-arm64/OmniDev Studio.app" "dist/${ZIP_NAME}"
+
+          rm -rf dist/dmg-staging
+          mkdir -p dist/dmg-staging
+          cp -R "dist/mac-arm64/OmniDev Studio.app" dist/dmg-staging/
+          ln -s /Applications dist/dmg-staging/Applications
+          hdiutil create -volname "OmniDev Studio ${VERSION}" -srcfolder dist/dmg-staging -ov -format UDZO "dist/${DMG_NAME}"
+          rm -rf dist/dmg-staging
+
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "ZIP_PATH=dist/${ZIP_NAME}" >> "$GITHUB_ENV"
+          echo "DMG_PATH=dist/${DMG_NAME}" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: OmniDev Studio v${{ env.VERSION }} (macOS Apple Silicon)
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            ${{ env.DMG_PATH }}
+            ${{ env.ZIP_PATH }}
