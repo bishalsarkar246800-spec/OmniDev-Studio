@@ -2,6 +2,16 @@
 
 All notable changes to **OmniDev Studio** are documented in this file.
 
+## [1.3.0] - 2026-12-13
+
+### Added
+- **VS Code Dark Modern Theme**: Authentic VS Code Dark Modern workbench palette (`#1f1f1f` editor, `#181818` chrome, `#0078d4` accent) and matching Monaco syntax theme as default.
+- **Global Search & Replace (`Cmd+Shift+F`)**: Workspace-wide search with Match Case, Whole Word, Regex, Include/Exclude filters, Replace All, and click-to-jump to exact line/column.
+- **Editor Breadcrumbs & Split Editor (`Cmd+\`)**: File path breadcrumbs above Monaco and side-by-side Split Editor pane with file switcher.
+- **VS Code Bottom Panel**: Unified `PROBLEMS` (live Monaco diagnostics), `OUTPUT`, persistent `TERMINAL`, and auto-detected `PORTS` tabs.
+- **Live Status Bar**: Real-time `Ln/Col` cursor tracking, `Spaces: 2`, `UTF-8`, `LF`, and clickable error/warning counters.
+- **Automated Release Pipeline**: One-command local `npm run release:mac` script and `.github/workflows/release-mac.yml` for Apple Silicon DMG + OTA ZIP publishing.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added
