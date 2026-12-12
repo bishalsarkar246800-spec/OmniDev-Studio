@@ -2,6 +2,17 @@
 
 All notable changes to **OmniDev Studio** are documented in this file.
 
+## [1.3.1] - 2026-12-13
+
+### Added
+- **Curved-Edge VS Code Workbench & Movable Side Bar**: Rounded workbench panes (`rounded-xl`), **Customize Layout** menu to move Primary Side Bar Left ↔ Right, hide/show Activity Bar, Sidebars, Panel, Status Bar, and **Zen Mode**.
+- **Upgraded `Cmd+P` Quick Open**: Capture-phase shortcut handling across Monaco & Terminal, fuzzy file matching, recently opened files, `>` commands, `@` active-file symbols, `:` Go to Line, and `?` help.
+- **Maximize/Restore Bottom Panel**: VS Code chevron toggle to expand the Bottom Panel (`PROBLEMS`, `OUTPUT`, `TERMINAL`, `PORTS`).
+- **Native macOS View Menu Actions**: Added `Search in Files`, `Move Primary Side Bar Left / Right`, `Split Editor Right`, and `Toggle Zen Mode`.
+
+### Fixed
+- **OTA Updater `ECONNRESET` Fix**: Switched macOS update downloads to native `/usr/bin/curl -fL --ipv4 --retry 3` with live progress parsing and IPv4 API checks, plus a **Retry Update** button on error.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added
