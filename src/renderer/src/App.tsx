@@ -151,6 +151,7 @@ export default function App() {
     }
   ])
   const [detectedPorts, setDetectedPorts] = useState<string[]>([])
+  const [cursorPos, setCursorPos] = useState<{ line: number; column: number }>({ line: 1, column: 1 })
   const editorRef = useRef<any>(null)
 
   const handleEditorValidate = (filePath: string, markers: any[]) => {
@@ -1501,6 +1502,9 @@ export default function App() {
                               }}
                               onMount={(editor) => {
                                 editorRef.current = editor
+                                editor.onDidChangeCursorPosition((ev) => {
+                                  setCursorPos({ line: ev.position.lineNumber, column: ev.position.column })
+                                })
                                 if (pendingJumpRef.current && pendingJumpRef.current.filePath === activeFilePath) {
                                   const { line, column } = pendingJumpRef.current
                                   editor.revealPositionInCenter({ lineNumber: line, column })
@@ -1593,6 +1597,9 @@ export default function App() {
                           }}
                           onMount={(editor) => {
                             editorRef.current = editor
+                            editor.onDidChangeCursorPosition((ev) => {
+                              setCursorPos({ line: ev.position.lineNumber, column: ev.position.column })
+                            })
                             if (pendingJumpRef.current && pendingJumpRef.current.filePath === activeFilePath) {
                               const { line, column } = pendingJumpRef.current
                               editor.revealPositionInCenter({ lineNumber: line, column })
@@ -1797,16 +1804,23 @@ export default function App() {
             )}
           </button>
 
-          <div className="hidden sm:flex items-center space-x-2 text-gray-400">
-            <span className="flex items-center space-x-1">
+          <button
+            onClick={() => {
+              setShowTerminal(true)
+              setActiveBottomTab('problems')
+            }}
+            className="hidden sm:flex items-center space-x-2 text-gray-400 hover:text-zinc-100 transition-colors"
+            title="Show Problems"
+          >
+            <span className={`flex items-center space-x-1 ${problems.some((p) => p.severity === 'error') ? 'text-red-400' : ''}`}>
               <AlertCircle className="w-3 h-3" />
-              <span>0</span>
+              <span>{problems.filter((p) => p.severity === 'error').length}</span>
             </span>
-            <span className="flex items-center space-x-1">
+            <span className={`flex items-center space-x-1 ${problems.some((p) => p.severity === 'warning') ? 'text-amber-400' : ''}`}>
               <AlertTriangle className="w-3 h-3" />
-              <span>0</span>
+              <span>{problems.filter((p) => p.severity === 'warning').length}</span>
             </span>
-          </div>
+          </button>
         </div>
 
         {/* Right Status Bar Items */}
@@ -1827,7 +1841,12 @@ export default function App() {
 
           {activeEditorView === 'file' && activeFilePath && (
             <>
+              <span className="hidden sm:inline text-zinc-300">
+                Ln {cursorPos.line}, Col {cursorPos.column}
+              </span>
+              <span className="hidden lg:inline">Spaces: 2</span>
               <span className="hidden md:inline">UTF-8</span>
+              <span className="hidden lg:inline">LF</span>
               <span className="text-gray-300">{getLanguageDisplay(activeFilePath)}</span>
             </>
           )}
