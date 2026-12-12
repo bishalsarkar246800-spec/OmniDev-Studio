@@ -13,10 +13,14 @@ export type MenuAction =
   | 'view:command-palette'
   | 'view:quick-open'
   | 'view:explorer'
+  | 'view:search'
   | 'view:git'
   | 'view:extensions'
   | 'view:toggle-sidebar'
+  | 'view:move-sidebar'
   | 'view:toggle-terminal'
+  | 'view:split-editor'
+  | 'view:toggle-zen'
   | 'terminal:new'
 
 export interface AppMenuHandlers {
@@ -161,6 +165,11 @@ export function setupApplicationMenu(handlers: AppMenuHandlers): void {
           click: send('view:explorer')
         },
         {
+          label: 'Search in Files',
+          accelerator: 'CmdOrCtrl+Shift+F',
+          click: send('view:search')
+        },
+        {
           label: 'Source Control',
           accelerator: 'Ctrl+Shift+G',
           click: send('view:git')
@@ -177,9 +186,22 @@ export function setupApplicationMenu(handlers: AppMenuHandlers): void {
           click: send('view:toggle-sidebar')
         },
         {
-          label: 'Toggle Terminal',
+          label: 'Move Primary Side Bar Left / Right',
+          click: send('view:move-sidebar')
+        },
+        {
+          label: 'Split Editor Right',
+          accelerator: 'CmdOrCtrl+\\',
+          click: send('view:split-editor')
+        },
+        {
+          label: 'Toggle Panel',
           accelerator: 'CmdOrCtrl+J',
           click: send('view:toggle-terminal')
+        },
+        {
+          label: 'Toggle Zen Mode',
+          click: send('view:toggle-zen')
         },
         { type: 'separator' },
         { role: 'resetZoom' },
