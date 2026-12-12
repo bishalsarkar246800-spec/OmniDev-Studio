@@ -33,7 +33,8 @@ import {
   AlertTriangle,
   Radio,
   RotateCw,
-  ArrowDownToLine
+  ArrowDownToLine,
+  Columns2
 } from 'lucide-react'
 import { FileTree, FileNode } from './components/FileTree'
 import { TerminalPane } from './components/TerminalPane'
@@ -139,6 +140,7 @@ export default function App() {
 
   // Search input state
   const [searchFocusSignal, setSearchFocusSignal] = useState(0)
+  const [splitFilePath, setSplitFilePath] = useState<string | null>(null)
   const editorRef = useRef<any>(null)
   const pendingJumpRef = useRef<{ filePath: string; line: number; column: number } | null>(null)
 
@@ -461,6 +463,11 @@ export default function App() {
         e.preventDefault()
         if (e.shiftKey) handleOpenFolder()
         else handleOpenFile()
+      } else if (key === '\\') {
+        if (activeEditorView === 'file' && activeFilePath) {
+          e.preventDefault()
+          setSplitFilePath((prev) => (prev ? null : activeFilePath))
+        }
       } else if (key === 's') {
         if (activeEditorView === 'file' && activeFilePath) {
           e.preventDefault()
@@ -1308,25 +1315,67 @@ export default function App() {
                     </div>
 
                     {activeEditorView === 'file' && activeFilePath && (
-                      <button
-                        onClick={handleSaveActiveFile}
-                        className="flex items-center space-x-1 px-2.5 py-0.5 bg-white/10 hover:bg-white/20 text-gray-300 rounded text-xs"
-                        title="Save File (Cmd+S)"
-                      >
-                        {saveSuccess ? (
-                          <>
-                            <Check className="w-3 h-3 text-emerald-400" />
-                            <span className="text-emerald-400">Saved</span>
-                          </>
-                        ) : (
-                          <>
-                            <Save className="w-3 h-3" />
-                            <span>Save</span>
-                          </>
-                        )}
-                      </button>
+                      <div className="flex items-center space-x-1 shrink-0">
+                        <button
+                          onClick={() => setSplitFilePath((prev) => (prev ? null : activeFilePath))}
+                          className={`p-1 rounded transition-colors ${
+                            splitFilePath
+                              ? 'bg-[#0078d4]/30 text-sky-300 border border-[#0078d4]/50'
+                              : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08]'
+                          }`}
+                          title="Split Editor Right (⌘\)"
+                        >
+                          <Columns2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={handleSaveActiveFile}
+                          className="flex items-center space-x-1 px-2.5 py-0.5 bg-white/10 hover:bg-white/20 text-gray-300 rounded text-xs"
+                          title="Save File (Cmd+S)"
+                        >
+                          {saveSuccess ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-400" />
+                              <span className="text-emerald-400">Saved</span>
+                            </>
+                          ) : (
+                            <>
+                              <Save className="w-3 h-3" />
+                              <span>Save</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     )}
                   </div>
+
+                  {/* VS Code Breadcrumbs Bar */}
+                  {activeEditorView === 'file' && activeFilePath && (
+                    <div
+                      className="h-6 border-b px-3 flex items-center space-x-1 text-[11px] text-zinc-400 overflow-x-auto no-scrollbar shrink-0 select-none"
+                      style={{ backgroundColor: theme.editorBg, borderColor: theme.borderColor }}
+                    >
+                      {(projectPath && activeFilePath.startsWith(projectPath)
+                        ? activeFilePath.slice(projectPath.length).replace(/^\/+/, '')
+                        : activeFilePath
+                      )
+                        .split('/')
+                        .filter(Boolean)
+                        .map((seg, idx, arr) => (
+                          <React.Fragment key={`${seg}-${idx}`}>
+                            {idx > 0 && <ChevronRight className="w-3 h-3 text-zinc-600 shrink-0" />}
+                            <span
+                              className={
+                                idx === arr.length - 1
+                                  ? 'text-zinc-200 font-medium truncate'
+                                  : 'text-zinc-400 hover:text-zinc-200 truncate'
+                              }
+                            >
+                              {seg}
+                            </span>
+                          </React.Fragment>
+                        ))}
+                    </div>
+                  )}
 
                   {/* Monaco Editor / Welcome / Extension Detail Canvas */}
                   <div
@@ -1407,37 +1456,132 @@ export default function App() {
                         themeName={theme.name}
                       />
                     ) : activeFilePath ? (
-                      <Editor
-                        height="100%"
-                        path={activeFilePath}
-                        value={fileContents[activeFilePath] || ''}
-                        onChange={(value) => {
-                          setFileContents((prev) => ({ ...prev, [activeFilePath]: value || '' }))
-                        }}
-                        theme={selectedTheme}
-                        beforeMount={(m) => {
-                          registerAllThemes(m)
-                          applyMonacoTheme(m, selectedTheme)
-                        }}
-                        onMount={(editor) => {
-                          editorRef.current = editor
-                          if (pendingJumpRef.current && pendingJumpRef.current.filePath === activeFilePath) {
-                            const { line, column } = pendingJumpRef.current
-                            editor.revealPositionInCenter({ lineNumber: line, column })
-                            editor.setPosition({ lineNumber: line, column })
-                            editor.focus()
-                            pendingJumpRef.current = null
-                          }
-                        }}
-                        options={{
-                          fontFamily: 'Menlo, Monaco, "Courier New", monospace',
-                          fontSize: 13,
-                          automaticLayout: true,
-                          minimap: { enabled: true },
-                          scrollBeyondLastLine: false,
-                          padding: { top: 10 }
-                        }}
-                      />
+                      splitFilePath ? (
+                        <Group orientation="horizontal" className="h-full w-full">
+                          <Panel defaultSize="50%" minSize="25%" className="h-full overflow-hidden">
+                            <Editor
+                              height="100%"
+                              path={activeFilePath}
+                              value={fileContents[activeFilePath] || ''}
+                              onChange={(value) => {
+                                setFileContents((prev) => ({ ...prev, [activeFilePath]: value || '' }))
+                              }}
+                              theme={selectedTheme}
+                              beforeMount={(m) => {
+                                registerAllThemes(m)
+                                applyMonacoTheme(m, selectedTheme)
+                              }}
+                              onMount={(editor) => {
+                                editorRef.current = editor
+                                if (pendingJumpRef.current && pendingJumpRef.current.filePath === activeFilePath) {
+                                  const { line, column } = pendingJumpRef.current
+                                  editor.revealPositionInCenter({ lineNumber: line, column })
+                                  editor.setPosition({ lineNumber: line, column })
+                                  editor.focus()
+                                  pendingJumpRef.current = null
+                                }
+                              }}
+                              options={{
+                                fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+                                fontSize: 13,
+                                automaticLayout: true,
+                                minimap: { enabled: true },
+                                scrollBeyondLastLine: false,
+                                padding: { top: 8 }
+                              }}
+                            />
+                          </Panel>
+                          <Separator className="w-[3px] bg-white/[0.06] hover:bg-[#0078d4]/60 transition-colors cursor-col-resize select-none" />
+                          <Panel defaultSize="50%" minSize="25%" className="h-full flex flex-col overflow-hidden">
+                            <div
+                              className="h-7 border-b px-2.5 flex items-center justify-between text-[11px] shrink-0"
+                              style={{ backgroundColor: theme.tabsBg, borderColor: theme.borderColor }}
+                            >
+                              <div className="flex items-center space-x-2 min-w-0">
+                                <span className="text-zinc-200 font-medium truncate">
+                                  {splitFilePath.split('/').pop()}
+                                </span>
+                                {openTabs.length > 1 && (
+                                  <select
+                                    value={splitFilePath}
+                                    onChange={(e) => setSplitFilePath(e.target.value)}
+                                    className="bg-black/30 border border-white/[0.08] rounded px-1.5 py-0.5 text-[10.5px] text-zinc-300 outline-none max-w-[140px]"
+                                    title="Switch split editor file"
+                                  >
+                                    {openTabs.map((t) => (
+                                      <option key={t} value={t} className="bg-[#181818] text-zinc-200">
+                                        {t.split('/').pop()}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                              </div>
+                              <button
+                                onClick={() => setSplitFilePath(null)}
+                                title="Close Split Editor"
+                                className="p-0.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08]"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <div className="flex-1 overflow-hidden">
+                              <Editor
+                                height="100%"
+                                path={`split://${splitFilePath}`}
+                                value={fileContents[splitFilePath] || ''}
+                                onChange={(value) => {
+                                  setFileContents((prev) => ({ ...prev, [splitFilePath]: value || '' }))
+                                }}
+                                theme={selectedTheme}
+                                beforeMount={(m) => {
+                                  registerAllThemes(m)
+                                  applyMonacoTheme(m, selectedTheme)
+                                }}
+                                options={{
+                                  fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+                                  fontSize: 13,
+                                  automaticLayout: true,
+                                  minimap: { enabled: false },
+                                  scrollBeyondLastLine: false,
+                                  padding: { top: 8 }
+                                }}
+                              />
+                            </div>
+                          </Panel>
+                        </Group>
+                      ) : (
+                        <Editor
+                          height="100%"
+                          path={activeFilePath}
+                          value={fileContents[activeFilePath] || ''}
+                          onChange={(value) => {
+                            setFileContents((prev) => ({ ...prev, [activeFilePath]: value || '' }))
+                          }}
+                          theme={selectedTheme}
+                          beforeMount={(m) => {
+                            registerAllThemes(m)
+                            applyMonacoTheme(m, selectedTheme)
+                          }}
+                          onMount={(editor) => {
+                            editorRef.current = editor
+                            if (pendingJumpRef.current && pendingJumpRef.current.filePath === activeFilePath) {
+                              const { line, column } = pendingJumpRef.current
+                              editor.revealPositionInCenter({ lineNumber: line, column })
+                              editor.setPosition({ lineNumber: line, column })
+                              editor.focus()
+                              pendingJumpRef.current = null
+                            }
+                          }}
+                          options={{
+                            fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+                            fontSize: 13,
+                            automaticLayout: true,
+                            minimap: { enabled: true },
+                            scrollBeyondLastLine: false,
+                            padding: { top: 10 }
+                          }}
+                        />
+                      )
                     ) : (
                       <div
                         className="h-full flex flex-col items-center justify-center space-y-3 select-none"
