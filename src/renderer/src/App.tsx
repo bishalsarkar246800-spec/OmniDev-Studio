@@ -697,6 +697,20 @@ export default function App() {
         setActiveActivity('files')
         setShowLeftSidebar(true)
         break
+      case 'view:search':
+        setActiveActivity('search')
+        setShowLeftSidebar(true)
+        setSearchFocusSignal((n) => n + 1)
+        break
+      case 'view:move-sidebar':
+        toggleSidebarPosition()
+        break
+      case 'view:split-editor':
+        if (activeFilePath) setSplitFilePath((prev) => (prev ? null : activeFilePath))
+        break
+      case 'view:toggle-zen':
+        setZenMode((z) => !z)
+        break
       case 'view:git':
         setActiveActivity('git')
         setShowLeftSidebar(true)
