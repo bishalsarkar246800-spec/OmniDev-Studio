@@ -34,6 +34,20 @@ export interface ThemeTokens {
 
 export const POPULAR_THEMES: ThemeTokens[] = [
   {
+    id: 'vscode-dark-modern',
+    name: 'VS Code Dark Modern',
+    isDark: true,
+    activityBarBg: '#181818',
+    sideBarBg: '#181818',
+    editorBg: '#1f1f1f',
+    tabsBg: '#181818',
+    terminalBg: '#181818',
+    statusBarBg: '#181818',
+    titleBarBg: '#181818',
+    borderColor: '#2b2b2b',
+    accentColor: '#0078d4'
+  },
+  {
     id: 'omnidev-zinc',
     name: 'Obsidian Zinc',
     isDark: true,
@@ -251,6 +265,25 @@ const THEME_MAP: Record<string, any> = {
 }
 
 export function registerAllThemes(monaco: Monaco) {
+  try {
+    monaco.editor.defineTheme('vscode-dark-modern', {
+      base: 'vs-dark',
+      inherit: true,
+      rules: [],
+      colors: {
+        'editor.background': '#1f1f1f',
+        'editor.foreground': '#cccccc',
+        'editor.lineHighlightBackground': '#2a2d2e',
+        'editor.selectionBackground': '#264f78',
+        'editorLineNumber.foreground': '#6e7681',
+        'editorLineNumber.activeForeground': '#cccccc',
+        'editorIndentGuide.background1': '#404040',
+        'editorCursor.foreground': '#aeafad'
+      }
+    })
+  } catch (e) {
+    console.warn('Could not define theme vscode-dark-modern:', e)
+  }
   for (const [id, themeData] of Object.entries(THEME_MAP)) {
     try {
       monaco.editor.defineTheme(id, {

@@ -81,18 +81,18 @@ export default function App() {
   const [fileContents, setFileContents] = useState<{ [path: string]: string }>({})
   const [detectedUrl, setDetectedUrl] = useState<string | null>(null)
   
-  // Theme state: defaults cleanly to Obsidian Zinc (migrating legacy v1.0.0 implicit JellyFish once)
+  // Theme state: defaults cleanly to VS Code Dark Modern
   const [selectedTheme, setSelectedTheme] = useState<string>(() => {
-    const migrated = localStorage.getItem('omnidev_ui_v2_migrated')
+    const migrated = localStorage.getItem('omnidev_ui_v3_vscode_migrated')
     const saved = localStorage.getItem('omnidev_theme')
     if (!migrated) {
-      localStorage.setItem('omnidev_ui_v2_migrated', '1')
-      if (!saved || saved === 'jellyfish') {
-        localStorage.setItem('omnidev_theme', 'omnidev-zinc')
-        return 'omnidev-zinc'
+      localStorage.setItem('omnidev_ui_v3_vscode_migrated', '1')
+      if (!saved || saved === 'jellyfish' || saved === 'omnidev-zinc') {
+        localStorage.setItem('omnidev_theme', 'vscode-dark-modern')
+        return 'vscode-dark-modern'
       }
     }
-    return saved || 'omnidev-zinc'
+    return saved || 'vscode-dark-modern'
   })
   
   const monaco = useMonaco()
