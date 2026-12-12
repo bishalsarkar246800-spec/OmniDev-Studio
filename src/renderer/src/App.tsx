@@ -37,7 +37,7 @@ import {
   Columns2
 } from 'lucide-react'
 import { FileTree, FileNode } from './components/FileTree'
-import { TerminalPane } from './components/TerminalPane'
+import { BottomPanel, BottomPanelTab, DiagnosticItem, OutputLogEntry } from './components/BottomPanel'
 import { LivePreview } from './components/LivePreview'
 import { ChatSidebar } from './components/ChatSidebar'
 import { WebAIPane } from './components/WebAIPane'
@@ -141,7 +141,29 @@ export default function App() {
   // Search input state
   const [searchFocusSignal, setSearchFocusSignal] = useState(0)
   const [splitFilePath, setSplitFilePath] = useState<string | null>(null)
+  const [activeBottomTab, setActiveBottomTab] = useState<BottomPanelTab>('terminal')
+  const [problems, setProblems] = useState<DiagnosticItem[]>([])
+  const [outputLogs, setOutputLogs] = useState<OutputLogEntry[]>(() => [
+    {
+      timestamp: new Date().toLocaleTimeString(),
+      channel: 'OmniDev',
+      message: 'Workbench initialized (VS Code Dark Modern).'
+    }
+  ])
+  const [detectedPorts, setDetectedPorts] = useState<string[]>([])
   const editorRef = useRef<any>(null)
+
+  const handleEditorValidate = (filePath: string, markers: any[]) => {
+    const next: DiagnosticItem[] = markers.map((mk) => ({
+      filePath,
+      line: mk.startLineNumber,
+      column: mk.startColumn,
+      message: mk.message,
+      severity: mk.severity >= 8 ? 'error' : mk.severity >= 4 ? 'warning' : 'info',
+      source: mk.source || 'monaco'
+    }))
+    setProblems((prev) => [...prev.filter((p) => p.filePath !== filePath), ...next])
+  }
   const pendingJumpRef = useRef<{ filePath: string; line: number; column: number } | null>(null)
 
   // New Item (File/Folder) Modal State
@@ -212,6 +234,11 @@ export default function App() {
 
     const removeUrlListener = window.electronAPI?.onLocalUrlDetected((url) => {
       setDetectedUrl(url)
+      setDetectedPorts((prev) => (prev.includes(url) ? prev : [...prev, url]))
+      setOutputLogs((prev) => [
+        ...prev.slice(-99),
+        { timestamp: new Date().toLocaleTimeString(), channel: 'Ports', message: `Detected local server at ${url}` }
+      ])
     })
 
     return () => {
@@ -1467,6 +1494,7 @@ export default function App() {
                                 setFileContents((prev) => ({ ...prev, [activeFilePath]: value || '' }))
                               }}
                               theme={selectedTheme}
+                              onValidate={(markers) => handleEditorValidate(activeFilePath, markers)}
                               beforeMount={(m) => {
                                 registerAllThemes(m)
                                 applyMonacoTheme(m, selectedTheme)
@@ -1558,6 +1586,7 @@ export default function App() {
                             setFileContents((prev) => ({ ...prev, [activeFilePath]: value || '' }))
                           }}
                           theme={selectedTheme}
+                          onValidate={(markers) => handleEditorValidate(activeFilePath, markers)}
                           beforeMount={(m) => {
                             registerAllThemes(m)
                             applyMonacoTheme(m, selectedTheme)
@@ -1608,12 +1637,41 @@ export default function App() {
                   </div>
                 </Panel>
 
-                {/* Bottom Resizable Terminal Drawer */}
+                {/* Bottom Resizable VS Code Panel (Problems / Output / Terminal / Ports) */}
                 {showTerminal && (
                   <>
-                    <Separator className="h-[3px] bg-white/[0.04] hover:bg-indigo-500/50 transition-colors cursor-row-resize select-none" />
+                    <Separator className="h-[3px] bg-white/[0.04] hover:bg-[#0078d4]/60 transition-colors cursor-row-resize select-none" />
                     <Panel defaultSize="30%" minSize="15%" maxSize="60%" className="flex flex-col overflow-hidden">
-                      <TerminalPane bgColor={theme.editorBg} accentColor={theme.accentColor} />
+                      <BottomPanel
+                        activeTab={activeBottomTab}
+                        onSelectTab={setActiveBottomTab}
+                        onClose={() => setShowTerminal(false)}
+                        bgColor={theme.terminalBg}
+                        tabsBg={theme.tabsBg}
+                        borderColor={theme.borderColor}
+                        accentColor={theme.accentColor}
+                        problems={problems}
+                        onJumpToProblem={async (filePath, line, column) => {
+                          pendingJumpRef.current = { filePath, line, column }
+                          await handleSelectFile(filePath)
+                          setTimeout(() => {
+                            if (editorRef.current && pendingJumpRef.current?.filePath === filePath) {
+                              editorRef.current.revealPositionInCenter({ lineNumber: line, column })
+                              editorRef.current.setPosition({ lineNumber: line, column })
+                              editorRef.current.focus()
+                              pendingJumpRef.current = null
+                            }
+                          }, 80)
+                        }}
+                        outputLogs={outputLogs}
+                        onClearOutput={() => setOutputLogs([])}
+                        detectedPorts={detectedPorts}
+                        onOpenPortInPreview={(url) => {
+                          setDetectedUrl(url)
+                          setShowRightPane(true)
+                          setRightTab('preview')
+                        }}
+                      />
                     </Panel>
                   </>
                 )}
