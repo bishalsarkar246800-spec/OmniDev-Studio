@@ -53,6 +53,37 @@ export interface ElectronAPI {
   createDirectory: (dirPath: string) => Promise<boolean>
   deleteItem: (targetPath: string) => Promise<boolean>
   renameItem: (oldPath: string, newPath: string) => Promise<boolean>
+  searchWorkspace: (
+    rootPath: string,
+    query: string,
+    options?: {
+      matchCase?: boolean
+      wholeWord?: boolean
+      useRegex?: boolean
+      include?: string
+      exclude?: string
+    }
+  ) => Promise<{
+    results: {
+      filePath: string
+      relativePath: string
+      matches: { line: number; column: number; length: number; preview: string }[]
+    }[]
+    totalMatches: number
+    truncated: boolean
+    error: string | null
+  }>
+  replaceInWorkspace: (
+    rootPath: string,
+    query: string,
+    replacement: string,
+    options?: {
+      matchCase?: boolean
+      wholeWord?: boolean
+      useRegex?: boolean
+      filePaths?: string[]
+    }
+  ) => Promise<{ replacedFiles: number; replacedCount: number; error: string | null }>
 
   // Terminal PTY
   terminalCreate: (options?: { cols?: number; rows?: number }) => Promise<string>
@@ -211,6 +242,10 @@ const api: ElectronAPI = {
   createDirectory: (dirPath: string) => ipcRenderer.invoke('fs:createDirectory', dirPath),
   deleteItem: (targetPath: string) => ipcRenderer.invoke('fs:deleteItem', targetPath),
   renameItem: (oldPath: string, newPath: string) => ipcRenderer.invoke('fs:renameItem', oldPath, newPath),
+  searchWorkspace: (rootPath, query, options) =>
+    ipcRenderer.invoke('fs:searchWorkspace', rootPath, query, options),
+  replaceInWorkspace: (rootPath, query, replacement, options) =>
+    ipcRenderer.invoke('fs:replaceInWorkspace', rootPath, query, replacement, options),
 
   terminalCreate: (options) => ipcRenderer.invoke('terminal:create', options),
   terminalWrite: (id, data) => ipcRenderer.send('terminal:write', { id, data }),

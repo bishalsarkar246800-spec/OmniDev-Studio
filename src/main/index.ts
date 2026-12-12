@@ -281,6 +281,210 @@ ipcMain.handle('fs:renameItem', async (_event, oldPath: string, newPath: string)
   return true
 })
 
+const SEARCH_IGNORED_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  'out',
+  '.next',
+  'build',
+  '.cache',
+  'coverage',
+  '__pycache__',
+  '.venv',
+  'venv'
+])
+
+const BINARY_EXTENSIONS = new Set([
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.icns', '.pdf', '.zip',
+  '.dmg', '.tar', '.gz', '.woff', '.woff2', '.ttf', '.eot', '.mp3', '.mp4',
+  '.mov', '.exe', '.dll', '.dylib', '.so', '.node', '.lock', '.tsbuildinfo'
+])
+
+function buildSearchRegex(
+  query: string,
+  options?: { matchCase?: boolean; wholeWord?: boolean; useRegex?: boolean }
+): RegExp {
+  const escaped = options?.useRegex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = options?.wholeWord ? `\\b${escaped}\\b` : escaped
+  const flags = options?.matchCase ? 'g' : 'gi'
+  return new RegExp(pattern, flags)
+}
+
+function matchesFilterPattern(relPath: string, patternStr?: string): boolean {
+  if (!patternStr || !patternStr.trim()) return true
+  const tokens = patternStr
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+  if (tokens.length === 0) return true
+  const lower = relPath.toLowerCase()
+  return tokens.some((tok) => {
+    const cleaned = tok.replace(/^\*+\/?/, '').replace(/\*+$/, '')
+    return cleaned ? lower.includes(cleaned) : true
+  })
+}
+
+ipcMain.handle(
+  'fs:searchWorkspace',
+  async (
+    _event,
+    rootPath: string,
+    query: string,
+    options?: {
+      matchCase?: boolean
+      wholeWord?: boolean
+      useRegex?: boolean
+      include?: string
+      exclude?: string
+    }
+  ) => {
+    if (!rootPath || !query || !fs.existsSync(rootPath)) {
+      return { results: [], totalMatches: 0, truncated: false, error: null }
+    }
+    let regex: RegExp
+    try {
+      regex = buildSearchRegex(query, options)
+    } catch (err: any) {
+      return { results: [], totalMatches: 0, truncated: false, error: err?.message || 'Invalid regex' }
+    }
+
+    const results: {
+      filePath: string
+      relativePath: string
+      matches: { line: number; column: number; length: number; preview: string }[]
+    }[] = []
+    let totalMatches = 0
+    let truncated = false
+    const MAX_TOTAL_MATCHES = 500
+    const MAX_FILE_BYTES = 1024 * 1024
+
+    const walk = (dir: string) => {
+      if (truncated) return
+      let entries: fs.Dirent[]
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const entry of entries) {
+        if (truncated) return
+        if (entry.isDirectory()) {
+          if (SEARCH_IGNORED_DIRS.has(entry.name)) continue
+          walk(join(dir, entry.name))
+        } else if (entry.isFile()) {
+          const ext = path.extname(entry.name).toLowerCase()
+          if (BINARY_EXTENSIONS.has(ext)) continue
+          const fullPath = join(dir, entry.name)
+          const relPath = path.relative(rootPath, fullPath)
+          if (options?.include && !matchesFilterPattern(relPath, options.include)) continue
+          if (options?.exclude && options.exclude.trim() && matchesFilterPattern(relPath, options.exclude)) continue
+
+          let stat: fs.Stats
+          try {
+            stat = fs.statSync(fullPath)
+          } catch {
+            continue
+          }
+          if (stat.size > MAX_FILE_BYTES) continue
+
+          let content: string
+          try {
+            content = fs.readFileSync(fullPath, 'utf8')
+          } catch {
+            continue
+          }
+          if (content.includes('\0')) continue
+
+          const lines = content.split(/\r?\n/)
+          const fileMatches: { line: number; column: number; length: number; preview: string }[] = []
+          for (let i = 0; i < lines.length; i++) {
+            const lineText = lines[i]
+            regex.lastIndex = 0
+            let match: RegExpExecArray | null
+            while ((match = regex.exec(lineText)) !== null) {
+              if (match[0].length === 0) {
+                regex.lastIndex++
+                continue
+              }
+              fileMatches.push({
+                line: i + 1,
+                column: match.index + 1,
+                length: match[0].length,
+                preview: lineText.slice(0, 220)
+              })
+              totalMatches++
+              if (totalMatches >= MAX_TOTAL_MATCHES) {
+                truncated = true
+                break
+              }
+            }
+            if (truncated) break
+          }
+          if (fileMatches.length > 0) {
+            results.push({ filePath: fullPath, relativePath: relPath, matches: fileMatches })
+          }
+        }
+      }
+    }
+
+    walk(rootPath)
+    return { results, totalMatches, truncated, error: null }
+  }
+)
+
+ipcMain.handle(
+  'fs:replaceInWorkspace',
+  async (
+    _event,
+    rootPath: string,
+    query: string,
+    replacement: string,
+    options?: {
+      matchCase?: boolean
+      wholeWord?: boolean
+      useRegex?: boolean
+      filePaths?: string[]
+    }
+  ) => {
+    if (!rootPath || !query || !fs.existsSync(rootPath)) {
+      return { replacedFiles: 0, replacedCount: 0, error: 'Invalid workspace or query' }
+    }
+    let regex: RegExp
+    try {
+      regex = buildSearchRegex(query, options)
+    } catch (err: any) {
+      return { replacedFiles: 0, replacedCount: 0, error: err?.message || 'Invalid regex' }
+    }
+
+    const targets = (options?.filePaths || []).filter((fp) => {
+      const resolved = path.resolve(fp)
+      return resolved.startsWith(path.resolve(rootPath) + path.sep) && fs.existsSync(resolved)
+    })
+
+    let replacedFiles = 0
+    let replacedCount = 0
+    for (const filePath of targets) {
+      try {
+        const content = fs.readFileSync(filePath, 'utf8')
+        let count = 0
+        const updated = content.replace(regex, (m) => {
+          count++
+          return options?.useRegex ? m.replace(new RegExp(regex.source, options?.matchCase ? '' : 'i'), replacement) : replacement
+        })
+        if (count > 0 && updated !== content) {
+          fs.writeFileSync(filePath, updated, 'utf8')
+          replacedFiles++
+          replacedCount += count
+        }
+      } catch {
+        // skip unreadable files
+      }
+    }
+    return { replacedFiles, replacedCount, error: null }
+  }
+)
+
 // --- Terminal PTY Handlers ---
 ipcMain.handle('terminal:create', async (_event, options) => {
   const shellPath = process.env.SHELL || '/bin/zsh'

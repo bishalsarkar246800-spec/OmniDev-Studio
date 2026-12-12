@@ -49,6 +49,7 @@ import { ExtensionsPanel } from './components/ExtensionsPanel'
 import { ExtensionDetailView } from './components/ExtensionDetailView'
 import { WelcomePage, WalkthroughStep } from './components/WelcomePage'
 import { CommandPalette } from './components/CommandPalette'
+import { SearchPanel } from './components/SearchPanel'
 import { POPULAR_THEMES, registerAllThemes, applyMonacoTheme } from './services/themes'
 import type { VSCodeExtensionItem } from './types/extensions'
 
@@ -137,7 +138,9 @@ export default function App() {
   })
 
   // Search input state
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchFocusSignal, setSearchFocusSignal] = useState(0)
+  const editorRef = useRef<any>(null)
+  const pendingJumpRef = useRef<{ filePath: string; line: number; column: number } | null>(null)
 
   // New Item (File/Folder) Modal State
   const [newItemModal, setNewItemModal] = useState<{
@@ -437,6 +440,11 @@ export default function App() {
       if (key === 'p') {
         e.preventDefault()
         setCommandPalette({ isOpen: true, mode: e.shiftKey ? 'commands' : 'files' })
+      } else if (key === 'f' && e.shiftKey) {
+        e.preventDefault()
+        setActiveActivity('search')
+        setShowLeftSidebar(true)
+        setSearchFocusSignal((n) => n + 1)
       } else if (key === 'b') {
         e.preventDefault()
         setShowLeftSidebar((s) => !s)
@@ -1126,19 +1134,35 @@ export default function App() {
                     )}
 
                     {activeActivity === 'search' && (
-                      <div className="p-3 text-xs space-y-3">
-                        <span className="uppercase tracking-wider font-semibold text-gray-400 text-[10px]">Search</span>
-                        <input
-                          type="text"
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Search in project files..."
-                          className="w-full bg-[#090a0f] border border-white/10 focus:border-indigo-500 rounded px-2.5 py-1 text-xs text-gray-200 outline-none"
-                        />
-                        <div className="text-[11px] text-gray-500">
-                          {searchQuery ? `Searching for "${searchQuery}"...` : 'Type to search across active project files.'}
-                        </div>
-                      </div>
+                      <SearchPanel
+                        projectPath={projectPath}
+                        focusSignal={searchFocusSignal}
+                        onJumpToMatch={async (filePath, line, column) => {
+                          pendingJumpRef.current = { filePath, line, column }
+                          await handleSelectFile(filePath)
+                          setTimeout(() => {
+                            if (editorRef.current && pendingJumpRef.current?.filePath === filePath) {
+                              editorRef.current.revealPositionInCenter({ lineNumber: line, column })
+                              editorRef.current.setPosition({ lineNumber: line, column })
+                              editorRef.current.focus()
+                              pendingJumpRef.current = null
+                            }
+                          }, 80)
+                        }}
+                        onFilesReplaced={async (replacedPaths) => {
+                          if (!window.electronAPI) return
+                          const updates: Record<string, string> = {}
+                          for (const fp of replacedPaths) {
+                            if (openTabs.includes(fp)) {
+                              updates[fp] = await window.electronAPI.readFile(fp)
+                            }
+                          }
+                          if (Object.keys(updates).length > 0) {
+                            setFileContents((prev) => ({ ...prev, ...updates }))
+                          }
+                          refreshFiles()
+                        }}
+                      />
                     )}
 
                     {activeActivity === 'git' && (
@@ -1394,6 +1418,16 @@ export default function App() {
                         beforeMount={(m) => {
                           registerAllThemes(m)
                           applyMonacoTheme(m, selectedTheme)
+                        }}
+                        onMount={(editor) => {
+                          editorRef.current = editor
+                          if (pendingJumpRef.current && pendingJumpRef.current.filePath === activeFilePath) {
+                            const { line, column } = pendingJumpRef.current
+                            editor.revealPositionInCenter({ lineNumber: line, column })
+                            editor.setPosition({ lineNumber: line, column })
+                            editor.focus()
+                            pendingJumpRef.current = null
+                          }
                         }}
                         options={{
                           fontFamily: 'Menlo, Monaco, "Courier New", monospace',
